@@ -39,10 +39,12 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _menu_blocked:
-		return
+	# A release must always clear the latch, even while a modal blocks input:
+	# the E press that opened the modal is released after the block is set.
 	if event.is_action_released("interact"):
 		_interact_awaiting_release = false
+	if _menu_blocked:
+		return
 	if event.is_action_pressed("interact", false) and _input_blocked:
 		_interact_awaiting_release = true
 		DialogueManager.skip_or_dismiss()

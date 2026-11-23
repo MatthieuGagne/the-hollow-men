@@ -173,3 +173,52 @@ func test_set_facing_updates_public_field() -> void:
 	player.set_facing(Vector2i(-1, 0))
 	assert_eq(player.facing, Vector2i(-1, 0), "set_facing updates the public field")
 	player.free()
+
+
+func test_interact_release_is_processed_while_a_modal_is_blocking() -> void:
+	# Regression: the release of the E press that opened a modal arrives while
+	# _menu_blocked is set. If that early return skips the release reset, the
+	# flag stays true and the next press after closing the modal is swallowed —
+	# the terminal appears dead.
+	var player := Player.new()
+	var layer := TileMapLayer.new()
+	var tile_set := TileSet.new()
+	tile_set.tile_size = Vector2i(16, 16)
+	layer.tile_set = tile_set
+	add_child(layer)
+	add_child(player)
+	player.setup(layer)
+	player.position = Vector2(8.0, 8.0)  # tile (0,0); facing down → cell (0,1)
+
+	var script := GDScript.new()
+	script.source_code = "extends Node\nvar interact_count: int = 0\nfunc interact() -> void:\n\tinteract_count += 1\n"
+	script.reload()
+	var mock_terminal := Node.new()
+	mock_terminal.set_script(script)
+	add_child(mock_terminal)
+	var facing_cell: Vector2i = layer.local_to_map(player.position) + player.facing
+	CellRegistry.register_interactable(facing_cell, mock_terminal)
+
+	var press := InputEventKey.new()
+	press.physical_keycode = 69  # E key — mapped to "interact"
+	press.pressed = true
+	press.echo = false
+	var release := InputEventKey.new()
+	release.physical_keycode = 69
+	release.pressed = false
+	release.echo = false
+
+	player._unhandled_input(press)  # first press reaches the terminal and opens the modal
+	assert_eq(mock_terminal.get("interact_count"), 1)
+	player.set_menu_blocked(true)
+	player._unhandled_input(release)  # released while the modal is open
+	player.set_menu_blocked(false)
+	player._unhandled_input(press)  # must reach the terminal again
+
+	assert_eq(mock_terminal.get("interact_count"), 2,
+		"the first press after closing a modal must not be swallowed")
+
+	CellRegistry.unregister_interactable(facing_cell)
+	mock_terminal.free()
+	player.free()
+	layer.free()

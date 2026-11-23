@@ -51,3 +51,42 @@ func test_prepare_turns_battle_logging_on() -> void:
 func test_prepare_records_the_scenario_id_for_the_log_header() -> void:
 	ArenaController.prepare_launch(_scenario())
 	assert_eq(BattleContext.scenario_id, "t")
+
+
+func test_log_terminal_without_a_usable_window_does_not_block_the_player() -> void:
+	# _log_window is Node-typed until Task 16. A stand-in that has the close
+	# signal but no open() cannot honour the contract; blocking first would
+	# strand the player with no way out.
+	var room := Node.new()
+	add_child_autofree(room)
+	var ui := Node.new()
+	ui.name = "UI"
+	room.add_child(ui)
+	var menu: ArenaScenarioMenu = load("res://scenes/ui/ArenaScenarioMenu.tscn").instantiate()
+	menu.name = "ArenaScenarioMenu"
+	ui.add_child(menu)
+	var stand_in := Node.new()
+	var script := GDScript.new()
+	script.source_code = "extends Node\nsignal close_requested\n"
+	script.reload()
+	stand_in.set_script(script)
+	stand_in.name = "BattleLogWindow"
+	ui.add_child(stand_in)
+	var player := Player.new()
+	player.name = "Player"
+	room.add_child(player)
+	var scenario_terminal := ArenaTerminal.new()
+	scenario_terminal.name = "ScenarioTerminal"
+	scenario_terminal.position = Vector2(128, 80)
+	room.add_child(scenario_terminal)
+	var log_terminal := ArenaTerminal.new()
+	log_terminal.name = "LogTerminal"
+	log_terminal.position = Vector2(192, 80)
+	room.add_child(log_terminal)
+	var controller := ArenaController.new()
+	room.add_child(controller)
+
+	controller._on_log_terminal()
+
+	assert_false(player._menu_blocked,
+		"an unusable log window must not freeze the player")

@@ -46,8 +46,14 @@ func _on_scenario_chosen(index: int) -> void:
 
 
 func _on_log_terminal() -> void:
-	_player.set_menu_blocked(true)
+	# _log_window is Node-typed until Task 16. A stand-in without open()/the
+	# close signal cannot be escaped from, so verify the contract before
+	# blocking anything.
+	if not _log_window.has_method("open") or not _log_window.has_signal("close_requested"):
+		push_warning("ArenaController: BattleLogWindow cannot open/close; leaving input unlocked")
+		return
 	_log_window.call("open")
+	_player.set_menu_blocked(true)
 
 
 func _on_log_window_closed() -> void:
