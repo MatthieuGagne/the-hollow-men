@@ -37,6 +37,18 @@ static func select_valid(scenarios: Array) -> Array[ArenaScenario]:
 	return out
 
 
+## The validated scenario with this id, or null when none exists (unknown,
+## stale, empty, or rejected by validation). Delegates to load_all() on purpose
+## so the scan and the validation/duplicate policy stay in one place.
+static func find_by_id(id: String, dir_path: String = SCENARIO_DIR) -> ArenaScenario:
+	if id == "":
+		return null
+	for scenario: ArenaScenario in load_all(dir_path):
+		if scenario.id == id:
+			return scenario
+	return null
+
+
 static func display_names(scenarios: Array[ArenaScenario]) -> PackedStringArray:
 	var out: PackedStringArray = []
 	for s: ArenaScenario in scenarios:

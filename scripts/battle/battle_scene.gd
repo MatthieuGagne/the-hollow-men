@@ -129,7 +129,7 @@ func _ready() -> void:
 	_action_menu.action_selected.connect(execute_action)
 	pause_toggled.connect(_action_menu._on_pause_toggled)
 	battle_ended.connect(_on_battle_ended)
-	_defeat_menu.retry_requested.connect(func(): SceneManager.change_scene(BATTLE_SCENE))
+	_defeat_menu.retry_requested.connect(_on_retry_requested)
 	_defeat_menu.quit_requested.connect(func(): get_tree().quit())
 	combatant_updated.connect(_on_combatant_updated)
 	# Targeting cursor renders as a finger on the target sprite (not the HUD list).
@@ -801,6 +801,23 @@ func _on_combatant_updated(combatant: Combatant) -> void:
 	if idx < 0:
 		return
 	$PartyContainer.get_child(idx).modulate.a = 0.4 if combatant.is_dead() else 1.0
+
+
+## AC5 (#186): an arena retry re-runs the same scenario with a fresh roster.
+## BattleScene reads PartyManager by reference, so a plain reload would re-enter
+## the fight with the dead combatants. Only arena launches set scenario_id, so
+## the branch below keeps that reload byte-for-byte for story battles: rebuilding
+## a story party is issue #160 and out of scope here. A stale id (the .tres was
+## deleted since launch) falls back to the same plain reload with a warning.
+func _on_retry_requested() -> void:
+	if BattleContext.scenario_id != "":
+		var scenario := ArenaScenarios.find_by_id(BattleContext.scenario_id)
+		if scenario != null:
+			ArenaController.prepare_launch(scenario)
+		else:
+			push_warning("BattleScene: unknown arena scenario '%s' — retrying with the current roster"
+				% BattleContext.scenario_id)
+	SceneManager.change_scene(BATTLE_SCENE)
 
 
 func _on_battle_ended(victory: bool) -> void:
