@@ -90,3 +90,125 @@ func test_terminals_are_registered_on_their_cells() -> void:
 		arena.get_node("ScenarioTerminal"))
 	assert_eq(CellRegistry.get_interactable(Vector2i(12, 5)),
 		arena.get_node("LogTerminal"))
+
+
+# --- Scenario menu + controller wiring (#186, Batch 3) ---
+
+func test_ui_layer_holds_the_scenario_menu() -> void:
+	var arena := _spawn_arena()
+	var ui := arena.get_node_or_null("UI") as CanvasLayer
+	assert_not_null(ui, "Arena must have a UI CanvasLayer")
+	var menu := arena.get_node_or_null("UI/ArenaScenarioMenu")
+	assert_not_null(menu, "Arena must hold the scenario menu under UI")
+	assert_true(menu is ArenaScenarioMenu,
+		"UI/ArenaScenarioMenu must be an ArenaScenarioMenu instance")
+
+
+func test_controller_sits_after_the_ui_and_terminals_in_child_order() -> void:
+	# @onready lookups resolve against already-entered siblings; a controller
+	# declared before UI would see a half-built tree.
+	var arena := _spawn_arena()
+	var children := arena.get_children()
+	var controller_node := arena.get_node_or_null("ArenaController")
+	assert_not_null(controller_node, "Arena must have an ArenaController child")
+	var controller_idx := children.find(controller_node)
+	for path: String in ["UI", "ScenarioTerminal", "LogTerminal"]:
+		assert_gt(controller_idx, children.find(arena.get_node(path)),
+			"ArenaController must come after %s in child order" % path)
+
+
+func test_controller_resolves_its_menu_and_player() -> void:
+	var arena := _spawn_arena()
+	var controller: ArenaController = arena.get_node("ArenaController")
+	assert_eq(controller._menu, arena.get_node("UI/ArenaScenarioMenu"),
+		"controller must resolve the scenario menu")
+	assert_eq(controller._player, arena.get_node("Player"),
+		"controller must resolve the player")
+	assert_eq(controller._scenarios.size(), 5,
+		"all five seed scenarios must load")
+
+
+func test_controller_tolerates_the_absent_battle_log_window() -> void:
+	# BattleLogWindow arrives in Task 16. _ready() must not error without it.
+	var arena := _spawn_arena()
+	var controller: ArenaController = arena.get_node("ArenaController")
+	assert_null(controller._log_window,
+		"no BattleLogWindow exists yet, so the lookup must resolve to null")
+
+
+func test_scenario_terminal_interact_opens_the_menu_with_five_rows() -> void:
+	var arena := _spawn_arena()
+	var menu: ArenaScenarioMenu = arena.get_node("UI/ArenaScenarioMenu")
+	var player: Player = arena.get_node("Player")
+	assert_false(menu.visible, "precondition: the menu starts hidden")
+	arena.get_node("ScenarioTerminal").interact()
+	assert_true(menu.visible, "interacting with the scenario terminal opens the menu")
+	assert_eq(menu.row_count(), 5, "the menu must list all five seed scenarios")
+	var expected := ArenaScenarios.display_names(ArenaScenarios.load_all())
+	for i: int in expected.size():
+		assert_eq(menu.row_text(i), expected[i],
+			"row %d must show the scenario's display name" % i)
+	assert_true(player._menu_blocked,
+		"the player must not walk while the menu is open")
+	# Drain the menu's per-frame cursor coroutines before the node is freed.
+	await get_tree().process_frame
+
+
+func test_cancelling_the_menu_unblocks_the_player() -> void:
+	var arena := _spawn_arena()
+	var menu: ArenaScenarioMenu = arena.get_node("UI/ArenaScenarioMenu")
+	var player: Player = arena.get_node("Player")
+	arena.get_node("ScenarioTerminal").interact()
+	menu.cancel()
+	assert_false(menu.visible, "cancel must hide the menu")
+	assert_false(player._menu_blocked, "cancel must release the player")
+	await get_tree().process_frame
+
+
+func test_choosing_a_scenario_prepares_the_launch() -> void:
+	var arena := _spawn_arena()
+	var menu: ArenaScenarioMenu = arena.get_node("UI/ArenaScenarioMenu")
+	var player: Player = arena.get_node("Player")
+	# The launch path mutates two autoloads; restore both so a later suite that
+	# assumes new-game state is unaffected.
+	var saved_battle := {
+		"enemies": BattleContext.enemies,
+		"background": BattleContext.background_id,
+		"scene": BattleContext.return_scene,
+		"spawn": BattleContext.return_spawn,
+		"log": BattleContext.log_battle,
+		"scenario": BattleContext.scenario_id,
+	}
+	var saved_roster := PartyManager.snapshot_roster()
+	var saved_progression := PartyManager.snapshot_progression()
+	var saved_runtime := PartyManager.snapshot_party_runtime()
+	arena.get_node("ScenarioTerminal").interact()
+	menu.confirm()
+	# Row 0 is the first display-sorted scenario; confirm() calls the launch
+	# path, which fills BattleContext before the scene change. Kill the fade
+	# tween so the leaked change_scene coroutine never swaps the runner scene.
+	for tween: Tween in get_tree().get_processed_tweens():
+		tween.kill()
+	assert_eq(BattleContext.enemies, "shade",
+		"confirming row 0 must install the first scenario's enemy comp")
+	assert_eq(BattleContext.background_id, "alley",
+		"the scenario's background must reach BattleContext")
+	assert_eq(BattleContext.return_scene, ArenaController.ARENA_SCENE)
+	assert_eq(BattleContext.scenario_id, "reid_solo_shade")
+	assert_true(BattleContext.log_battle)
+	assert_false(player._menu_blocked, "choosing must release the player")
+	BattleContext.configure(saved_battle["enemies"], saved_battle["background"],
+		saved_battle["scene"], saved_battle["spawn"], saved_battle["log"],
+		saved_battle["scenario"])
+	PartyManager.restore_progression(saved_progression)
+	PartyManager.restore_roster(saved_roster)
+	PartyManager.restore_party_runtime(saved_runtime)
+	await get_tree().process_frame
+
+
+func test_log_terminal_with_an_absent_window_does_not_crash_or_block() -> void:
+	var arena := _spawn_arena()
+	var player: Player = arena.get_node("Player")
+	arena.get_node("LogTerminal").interact()
+	assert_false(player._menu_blocked,
+		"an absent log window must leave the player free to move")
