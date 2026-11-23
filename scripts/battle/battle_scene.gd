@@ -151,6 +151,25 @@ func _emit_action(actor: Combatant, action: String, targets: Array) -> void:
 		"action": action, "targets": targets})
 
 
+# Log one enemy resolution. Attacks carry the true pre-hit HP captured inside
+# EnemyAI.attack_result; non-attack turns (buff/debuff/summon) carry a label and
+# optionally a target, and render as "(no target)" when they have none. An empty
+# result means the AI declined to act and is not logged.
+func _emit_enemy_result(combatant: Combatant, result: Dictionary) -> void:
+	if result.is_empty():
+		return
+	if result.get("action") == "attack":
+		var hit: Combatant = result["target"]
+		_emit_action(combatant, ATTACK_ACTION_NAME,
+			[log_target(hit, int(result["hp_before"]))])
+		return
+	var targets: Array = []
+	if result.has("target"):
+		var target: Combatant = result["target"]
+		targets.append(log_target(target, target.current_hp))
+	_emit_action(combatant, str(result.get("label", result.get("action", ""))), targets)
+
+
 func _ready() -> void:
 	_load_background()
 	party = PartyManager.get_active_members()
@@ -341,12 +360,10 @@ func _begin_enemy_turn(combatant: Combatant) -> void:
 	if result.get("action") == "attack":
 		var target: Combatant = result["target"]
 		var damage: int = result["damage"]
-		# resolve_enemy_action already applied the hit; reconstruct the pre-hit HP.
-		_emit_action(combatant, ATTACK_ACTION_NAME,
-			[log_target(target, target.current_hp + damage)])
 		combatant_updated.emit(target)
 		var idx: int = party.find(target)
 		_spawn_damage_number(damage, $PartyContainer.get_child(idx))
+	_emit_enemy_result(combatant, result)
 	await get_tree().create_timer(0.3).timeout
 	_end_turn()
 	_check_win_loss()
@@ -357,12 +374,10 @@ func _enemy_attack_without_interrupting(combatant: Combatant) -> void:
 	if result.get("action") == "attack":
 		var target: Combatant = result["target"]
 		var damage: int = result["damage"]
-		# resolve_enemy_action already applied the hit; reconstruct the pre-hit HP.
-		_emit_action(combatant, ATTACK_ACTION_NAME,
-			[log_target(target, target.current_hp + damage)])
 		combatant_updated.emit(target)
 		var idx: int = party.find(target)
 		_spawn_damage_number(damage, $PartyContainer.get_child(idx))
+	_emit_enemy_result(combatant, result)
 	combatant.tick_effects()
 	combatant.consume_atb()
 

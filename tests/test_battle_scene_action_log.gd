@@ -45,6 +45,19 @@ func _instantiate_and_watch() -> BattleScene:
 	return s
 
 
+# One authored enemy (with its real AI) against a party of `party_size` Reids.
+func _enemy_scene(enemy_path: String, party_size: int) -> BattleScene:
+	PartyManager._permanent_members.clear()
+	PartyManager._temporary_members.clear()
+	for _i in range(party_size):
+		PartyManager._permanent_members.append(
+			Combatant.from_definition(load("res://characters/reid.tres")))
+	var s := _instantiate_and_watch()
+	s.enemies.clear()
+	s.enemies.append(Combatant.from_definition(load(enemy_path)))
+	return s
+
+
 func _last_entry() -> Dictionary:
 	var calls: Variant = get_signal_parameters(_scene, "action_resolved", -1)
 	if calls == null:
@@ -94,15 +107,59 @@ func test_enemy_free_action_during_player_input_emits_an_entry() -> void:
 	assert_eq(_last_entry()["actor"], _scene.enemies[0].character_name)
 
 
-func test_enemy_free_action_reports_pre_hit_hp() -> void:
+func test_enemy_free_action_reports_true_pre_hit_hp_on_killing_blow() -> void:
 	_scene = _default_scene()
 	var target: Combatant = _scene.party[0]
-	var before: int = target.current_hp
+	target.current_hp = 1
 	_scene._enemy_attack_without_interrupting(_scene.enemies[0])
+	var logged: Dictionary = _last_entry()["targets"][0]
+	assert_eq(int(logged["hp_before"]), 1,
+		"pre-hit HP must come from EnemyAI, not post-hit + damage")
+	assert_eq(int(logged["hp_after"]), 0)
+	assert_true(int(logged["hp_before"]) <= target.max_hp,
+		"pre-hit HP can never exceed max HP")
+
+
+func test_enemy_turn_reports_true_pre_hit_hp_on_killing_blow() -> void:
+	_scene = _default_scene()
+	var target: Combatant = _scene.party[0]
+	target.current_hp = 1
+	_scene._begin_enemy_turn(_scene.enemies[0])
+	await wait_frames(2)
+	var logged: Dictionary = _last_entry()["targets"][0]
+	assert_eq(int(logged["hp_before"]), 1,
+		"pre-hit HP must come from EnemyAI, not post-hit + damage")
+	assert_eq(int(logged["hp_after"]), 0)
+
+
+# --- Non-attack enemy turns must still be logged ---
+
+func test_security_captain_setup_turn_emits_an_entry_with_its_label() -> void:
+	_scene = _enemy_scene("res://characters/enemies/security_captain.tres", 1)
+	var captain: Combatant = _scene.enemies[0]
+	var reid: Combatant = _scene.party[0]
+	_scene._begin_enemy_turn(captain)
+	await wait_frames(2)
+	assert_signal_emit_count(_scene, "action_resolved", 1)
 	var entry := _last_entry()
-	assert_eq(entry["targets"][0]["hp_before"], before,
-		"free action must reconstruct the pre-hit HP from post-hit + damage")
-	assert_eq(entry["targets"][0]["hp_after"], target.current_hp)
+	assert_eq(entry["actor"], captain.character_name)
+	assert_eq(entry["action"], "Authorised Force")
+	assert_eq(entry["targets"].size(), 1, "the debuff has a target")
+	assert_eq(entry["targets"][0]["hp_before"], entry["targets"][0]["hp_after"],
+		"a DEF debuff does not change HP")
+	assert_eq(entry["targets"][0]["hp_after"], reid.current_hp)
+
+
+func test_enforcer_summon_turn_emits_an_entry_with_no_target() -> void:
+	# Party of 2 outnumbers the lone Enforcer -> it summons instead of attacking.
+	_scene = _enemy_scene("res://characters/enemies/territory_enforcer.tres", 2)
+	var enforcer: Combatant = _scene.enemies[0]
+	_scene._begin_enemy_turn(enforcer)
+	await wait_frames(2)
+	assert_signal_emit_count(_scene, "action_resolved", 1)
+	var entry := _last_entry()
+	assert_eq(entry["action"], "Summon Backup")
+	assert_eq(entry["targets"].size(), 0, "a summon resolves with no target")
 
 
 # --- Site 3: SELF ability ---
@@ -186,6 +243,12 @@ func test_entry_time_is_monotonic() -> void:
 	assert_true(float(last_calls[0]["time"]) >= float(first_calls[0]["time"]))
 
 
+func test_elapsed_advances_while_ticking() -> void:
+	_scene = _default_scene()
+	await wait_frames(3)
+	assert_gt(_scene._elapsed, 0.0, "the battle clock must advance while TICKING")
+
+
 func test_elapsed_frozen_while_paused() -> void:
 	_scene = _default_scene()
 	await wait_frames(3)
@@ -216,3 +279,7 @@ func test_recorder_is_attached_when_logging_is_on() -> void:
 	_scene = _default_scene()
 	assert_not_null(_scene.battle_log, "arena launches must attach the recorder")
 	assert_eq(_scene.battle_log.line_count(), 1, "begin() writes the header only")
+	_scene._enemy_attack_without_interrupting(_scene.enemies[0])
+	await wait_frames(2)
+	assert_eq(_scene.battle_log.line_count(), 2,
+		"action_resolved must flow into the attached recorder")
