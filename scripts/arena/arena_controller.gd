@@ -12,10 +12,7 @@ const BATTLE_SCENE: String = "res://scenes/battle/BattleScene.tscn"
 var _scenarios: Array[ArenaScenario] = []
 
 @onready var _menu: ArenaScenarioMenu = get_parent().get_node("UI/ArenaScenarioMenu")
-# Task 15 builds BattleLogWindow and Task 16 adds it to Arena.tscn. Until then
-# the node is absent: a hard get_node() would error and abort _ready(), and the
-# connect below would fail too. Task 16 tightens this back to a typed lookup.
-@onready var _log_window: Node = get_parent().get_node_or_null("UI/BattleLogWindow")
+@onready var _log_window: BattleLogWindow = get_parent().get_node("UI/BattleLogWindow")
 @onready var _player: Player = get_parent().get_node("Player")
 
 
@@ -25,11 +22,7 @@ func _ready() -> void:
 	get_parent().get_node("LogTerminal").activated.connect(_on_log_terminal)
 	_menu.scenario_chosen.connect(_on_scenario_chosen)
 	_menu.cancelled.connect(_on_menu_closed)
-	# BattleLogWindow gains its real type in Task 16; until then the Node-typed
-	# reference talks to it dynamically. Absent (Task 11–15) or signal-less
-	# windows are tolerated: _on_log_terminal() refuses to open either.
-	if _log_window != null and _log_window.has_signal("close_requested"):
-		_log_window.connect("close_requested", _on_log_window_closed)
+	_log_window.close_requested.connect(_on_log_window_closed)
 
 
 func _on_scenario_terminal() -> void:
@@ -50,15 +43,7 @@ func _on_scenario_chosen(index: int) -> void:
 
 
 func _on_log_terminal() -> void:
-	# _log_window is Node-typed until Task 16. A stand-in without open()/the
-	# close signal cannot be escaped from, so verify the contract before
-	# blocking anything.
-	if (_log_window == null
-			or not _log_window.has_method("open")
-			or not _log_window.has_signal("close_requested")):
-		push_warning("ArenaController: BattleLogWindow cannot open/close; leaving input unlocked")
-		return
-	_log_window.call("open")
+	_log_window.open()
 	_player.set_menu_blocked(true)
 
 

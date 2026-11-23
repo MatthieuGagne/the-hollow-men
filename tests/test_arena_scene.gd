@@ -128,12 +128,21 @@ func test_controller_resolves_its_menu_and_player() -> void:
 		"all five seed scenarios must load")
 
 
-func test_controller_tolerates_the_absent_battle_log_window() -> void:
-	# BattleLogWindow arrives in Task 16. _ready() must not error without it.
+func test_ui_holds_the_battle_log_window() -> void:
+	var arena := _spawn_arena()
+	var window := arena.get_node_or_null("UI/BattleLogWindow")
+	assert_not_null(window, "Arena must hold the log viewer under UI")
+	assert_true(window is BattleLogWindow,
+		"UI/BattleLogWindow must be a BattleLogWindow instance")
+
+
+func test_controller_resolves_the_battle_log_window() -> void:
 	var arena := _spawn_arena()
 	var controller: ArenaController = arena.get_node("ArenaController")
-	assert_null(controller._log_window,
-		"no BattleLogWindow exists yet, so the lookup must resolve to null")
+	assert_true(controller._log_window is BattleLogWindow,
+		"controller must resolve the log viewer as its real type")
+	assert_eq(controller._log_window, arena.get_node("UI/BattleLogWindow"),
+		"controller must resolve UI/BattleLogWindow")
 
 
 func test_scenario_terminal_interact_opens_the_menu_with_five_rows() -> void:
@@ -206,9 +215,26 @@ func test_choosing_a_scenario_prepares_the_launch() -> void:
 	await get_tree().process_frame
 
 
-func test_log_terminal_with_an_absent_window_does_not_crash_or_block() -> void:
+func test_log_terminal_opens_the_window_and_blocks_the_player() -> void:
 	var arena := _spawn_arena()
+	var window: BattleLogWindow = arena.get_node("UI/BattleLogWindow")
+	var player: Player = arena.get_node("Player")
+	assert_false(window.visible, "precondition: the log viewer starts hidden")
+	assert_false(player._menu_blocked, "precondition: the player starts free")
+	arena.get_node("LogTerminal").interact()
+	assert_true(window.visible, "the log terminal must open the viewer")
+	assert_true(player._menu_blocked,
+		"the player must not walk while the log viewer is open")
+	await get_tree().process_frame
+
+
+func test_closing_the_log_window_unblocks_the_player() -> void:
+	var arena := _spawn_arena()
+	var window: BattleLogWindow = arena.get_node("UI/BattleLogWindow")
 	var player: Player = arena.get_node("Player")
 	arena.get_node("LogTerminal").interact()
-	assert_false(player._menu_blocked,
-		"an absent log window must leave the player free to move")
+	assert_true(player._menu_blocked, "precondition: opening blocks the player")
+	window.close_requested.emit()
+	assert_false(window.visible, "closing must hide the viewer")
+	assert_false(player._menu_blocked, "closing must release the player")
+	await get_tree().process_frame

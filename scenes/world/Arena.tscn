@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/world/BaseRoom.tscn" id="1_baseroom"]
 [ext_resource type="PackedScene" path="res://maps/arena.tmx" id="2_map"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/arena/arena_terminal.gd" id="4_terminal"]
 [ext_resource type="PackedScene" path="res://scenes/ui/ArenaScenarioMenu.tscn" id="5_menu"]
 [ext_resource type="Script" path="res://scripts/arena/arena_controller.gd" id="6_controller"]
+[ext_resource type="PackedScene" path="res://scenes/ui/BattleLogWindow.tscn" id="7_logwindow"]
 
 [sub_resource type="Gradient" id="Gradient_arena_light"]
 colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
@@ -59,6 +60,8 @@ height = 306.0
 [node name="UI" type="CanvasLayer" parent="."]
 
 [node name="ArenaScenarioMenu" parent="UI" instance=ExtResource("5_menu")]
+
+[node name="BattleLogWindow" parent="UI" instance=ExtResource("7_logwindow")]
 
 [node name="ArenaController" type="Node" parent="."]
 script = ExtResource("6_controller")
