@@ -123,3 +123,14 @@ func test_debug_new_game_clears_flags() -> void:
 		t.kill()
 	assert_eq(GameState._flags, {})
 	GameState.clear_flags()
+
+
+# --- Arena jump (#186) ---
+
+func test_debug_arena_action_exists() -> void:
+	assert_true(InputMap.has_action("debug_arena"),
+		"F11 must be bound so the arena is reachable from any scene")
+
+
+func test_arena_scene_path_points_at_an_existing_scene() -> void:
+	assert_true(ResourceLoader.exists(DebugOverlay.ARENA_SCENE))
