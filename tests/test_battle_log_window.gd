@@ -3,16 +3,15 @@ extends GutTest
 ## A real OS Window, not an in-viewport overlay: the game viewport renders 6-8px
 ## fonts and a scrolling log would be unreadable there.
 ##
-## WARNING: like test_battle_log_integration.gd, this suite clears
-## BattleLog.LOG_DIR (`user://arena/`), the directory the developer's real arena
-## logs live in. The log dir holds disposable dev artifacts and the tests need a
-## directory they control.
+## The recorder is pointed at TEST_DIR so this suite never reads or deletes the
+## developer's real battle logs under `user://arena/`.
 
 const WINDOW := preload("res://scenes/ui/BattleLogWindow.tscn")
+const TEST_DIR: String = "user://arena_test/"
 
 
 func _clear_logs() -> void:
-	var dir := DirAccess.open(BattleLog.LOG_DIR)
+	var dir := DirAccess.open(BattleLog.log_dir())
 	if dir == null:
 		return
 	for f: String in BattleLog.list_logs():
@@ -20,10 +19,14 @@ func _clear_logs() -> void:
 
 
 func _write_log(name: String, body: String) -> void:
-	DirAccess.make_dir_recursive_absolute(BattleLog.LOG_DIR)
-	var f := FileAccess.open(BattleLog.LOG_DIR + name, FileAccess.WRITE)
+	DirAccess.make_dir_recursive_absolute(BattleLog.log_dir())
+	var f := FileAccess.open(BattleLog.log_dir() + name, FileAccess.WRITE)
 	f.store_string(body)
 	f.close()
+
+
+func before_all() -> void:
+	BattleLog.set_log_dir(TEST_DIR)
 
 
 func before_each() -> void:
@@ -32,6 +35,7 @@ func before_each() -> void:
 
 func after_all() -> void:
 	_clear_logs()
+	BattleLog.reset_log_dir()
 
 
 func _window() -> BattleLogWindow:

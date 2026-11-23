@@ -2,8 +2,8 @@ class_name BattleLogWindow
 extends Window
 
 ## Dev log viewer. A real OS window so the text is readable at system font size —
-## the game viewport is a low-res pixel display. Lists every log in
-## BattleLog.LOG_DIR newest-first and shows the selected one.
+## the game viewport is a low-res pixel display. Lists every log the recorder
+## sees (BattleLog.list_logs()) newest-first and shows the selected one.
 
 const EMPTY_TEXT: String = "No logs yet. Fight a scenario first."
 

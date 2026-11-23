@@ -92,3 +92,61 @@ func test_prune_targets_returns_the_oldest_beyond_the_cap() -> void:
 
 func test_max_logs_is_ten() -> void:
 	assert_eq(BattleLog.MAX_LOGS, 10)
+
+
+# --- Injectable log directory ---
+#
+# The suite must never read or delete the developer's real logs under
+# user://arena/, so the recorder's filesystem target is swappable.
+
+const TEST_DIR: String = "user://arena_dir_test/"
+
+
+func _clear_dir(path: String) -> void:
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	dir.include_navigational = false
+	dir.include_hidden = false
+	dir.list_dir_begin()
+	var entry: String = dir.get_next()
+	while entry != "":
+		if not dir.current_is_dir():
+			dir.remove(entry)
+		entry = dir.get_next()
+	dir.list_dir_end()
+
+
+func after_each() -> void:
+	BattleLog.reset_log_dir()
+	_clear_dir(TEST_DIR)
+	DirAccess.remove_absolute(TEST_DIR)
+
+
+func test_log_dir_defaults_to_the_production_directory() -> void:
+	assert_eq(BattleLog.log_dir(), BattleLog.LOG_DIR)
+
+
+func test_set_log_dir_redirects_and_normalises_the_trailing_slash() -> void:
+	BattleLog.set_log_dir("user://arena_alt")
+	assert_eq(BattleLog.log_dir(), "user://arena_alt/")
+
+
+func test_reset_log_dir_restores_the_production_directory() -> void:
+	BattleLog.set_log_dir(TEST_DIR)
+	BattleLog.reset_log_dir()
+	assert_eq(BattleLog.log_dir(), BattleLog.LOG_DIR)
+
+
+func test_filesystem_reads_follow_the_injected_directory() -> void:
+	BattleLog.set_log_dir(TEST_DIR)
+	DirAccess.make_dir_recursive_absolute(TEST_DIR)
+	var f := FileAccess.open(TEST_DIR + "battle_20261122_000001_000.log",
+		FileAccess.WRITE)
+	f.store_string("injected")
+	f.close()
+	assert_eq(BattleLog.list_logs(),
+		PackedStringArray(["battle_20261122_000001_000.log"]),
+		"list_logs must read the injected directory")
+	assert_eq(BattleLog.read_log("battle_20261122_000001_000.log"), "injected",
+		"read_log must read the injected directory")

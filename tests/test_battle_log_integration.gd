@@ -4,11 +4,9 @@ extends GutTest
 ## one file containing the header, one line per resolved action, and the footer;
 ## a story battle writes nothing; retention prunes to MAX_LOGS.
 ##
-## WARNING: this suite reads and deletes files under BattleLog.LOG_DIR
-## (`user://arena/`), the directory the developer's real arena logs live in.
-## before_each() and after_all() both clear it, so running this suite wipes
-## local battle logs. That is deliberate: retention can only be proven against
-## a directory we control, and the log dir holds disposable dev artifacts.
+## The recorder is pointed at TEST_DIR before the suite runs and restored in
+## teardown, so this suite never reads or deletes the developer's real battle
+## logs under `user://arena/`.
 ##
 ## The victory path is driven through battle_ended (the production signal) but
 ## with BattleScene's own _on_battle_ended handler disconnected first: that
@@ -17,14 +15,19 @@ extends GutTest
 ## signal and stays connected.
 
 const BATTLE := preload("res://scenes/battle/BattleScene.tscn")
+const TEST_DIR: String = "user://arena_test/"
 
 
 func _clear_logs() -> void:
-	var dir := DirAccess.open(BattleLog.LOG_DIR)
+	var dir := DirAccess.open(BattleLog.log_dir())
 	if dir == null:
 		return
 	for f: String in BattleLog.list_logs():
 		dir.remove(f)
+
+
+func before_all() -> void:
+	BattleLog.set_log_dir(TEST_DIR)
 
 
 func before_each() -> void:
@@ -34,6 +37,7 @@ func before_each() -> void:
 
 func after_all() -> void:
 	_clear_logs()
+	BattleLog.reset_log_dir()
 	PartyManager.reset_to_new_game()
 	BattleContext.configure()
 
@@ -71,9 +75,9 @@ func test_story_battle_writes_no_log() -> void:
 
 
 func test_retention_keeps_only_the_newest_ten() -> void:
-	DirAccess.make_dir_recursive_absolute(BattleLog.LOG_DIR)
+	DirAccess.make_dir_recursive_absolute(BattleLog.log_dir())
 	for i in range(12):
-		var f := FileAccess.open(BattleLog.LOG_DIR +
+		var f := FileAccess.open(BattleLog.log_dir() +
 			"battle_20261122_0000%02d_000.log" % i, FileAccess.WRITE)
 		assert_not_null(f, "could not create log %d" % i)
 		f.store_string("x")

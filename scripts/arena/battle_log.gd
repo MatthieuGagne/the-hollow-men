@@ -14,8 +14,27 @@ extends RefCounted
 const LOG_DIR: String = "user://arena/"
 const MAX_LOGS: int = 10
 
+## Every filesystem operation goes through this instead of LOG_DIR. Production
+## never changes it; the test suite points it at a scratch directory so it can
+## never read or delete the developer's real battle logs.
+static var _log_dir: String = LOG_DIR
+
 var _lines: PackedStringArray = []
 var _action_count: int = 0
+
+
+## Redirect the recorder's filesystem target. A missing trailing slash is added
+## so call sites can concatenate file names directly.
+static func set_log_dir(path: String) -> void:
+	_log_dir = path if path.ends_with("/") else path + "/"
+
+
+static func reset_log_dir() -> void:
+	_log_dir = LOG_DIR
+
+
+static func log_dir() -> String:
+	return _log_dir
 
 # --- Pure formatting ---
 
@@ -69,7 +88,7 @@ static func prune_targets(newest_first: PackedStringArray, keep: int) -> PackedS
 ## Existing log file names, newest first (timestamp names sort chronologically).
 static func list_logs() -> PackedStringArray:
 	var out: PackedStringArray = []
-	var dir := DirAccess.open(LOG_DIR)
+	var dir := DirAccess.open(_log_dir)
 	if dir == null:
 		return out
 	dir.include_navigational = false
@@ -87,14 +106,14 @@ static func list_logs() -> PackedStringArray:
 
 
 static func read_log(file_name: String) -> String:
-	var f := FileAccess.open(LOG_DIR + file_name, FileAccess.READ)
+	var f := FileAccess.open(_log_dir + file_name, FileAccess.READ)
 	if f == null:
 		return "(cannot read %s)" % file_name
 	return f.get_as_text()
 
 
 static func prune() -> void:
-	var dir := DirAccess.open(LOG_DIR)
+	var dir := DirAccess.open(_log_dir)
 	if dir == null:
 		return
 	for victim: String in prune_targets(list_logs(), MAX_LOGS):
@@ -121,8 +140,8 @@ func line_count() -> int:
 ## path written, or "" on failure.
 func flush(victory: bool, elapsed: float) -> String:
 	_lines.append(format_footer(victory, elapsed, _action_count))
-	DirAccess.make_dir_recursive_absolute(LOG_DIR)
-	var path := LOG_DIR + timestamp_name(
+	DirAccess.make_dir_recursive_absolute(_log_dir)
+	var path := _log_dir + timestamp_name(
 		Time.get_datetime_dict_from_system(), Time.get_ticks_msec())
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
