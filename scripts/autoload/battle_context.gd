@@ -16,13 +16,21 @@ var background_id: String = ""
 var return_scene: String = ""
 ## Spawn point name within return_scene.
 var return_spawn: String = ""
+## When true, BattleScene attaches a BattleLog recorder. Arena launches only —
+## story battles must never write log files.
+var log_battle: bool = false
+## Scenario id for the log header. "" outside the arena.
+var scenario_id: String = ""
 
 
-## Fully populate a fresh context, overwriting every field. Because all four
-## fields are always assigned, nothing carries over from a previous encounter.
+## Fully populate a fresh context, overwriting every field. Because every field
+## is always assigned, nothing carries over from a previous encounter.
 func configure(p_enemies: String = "", p_background_id: String = "",
-		p_return_scene: String = "", p_return_spawn: String = "") -> void:
+		p_return_scene: String = "", p_return_spawn: String = "",
+		p_log_battle: bool = false, p_scenario_id: String = "") -> void:
 	enemies = p_enemies
 	background_id = p_background_id
 	return_scene = p_return_scene
 	return_spawn = p_return_spawn
+	log_battle = p_log_battle
+	scenario_id = p_scenario_id

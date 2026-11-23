@@ -1,0 +1,67 @@
+class_name ArenaController
+extends Node
+
+## Owns the arena's behaviour. This is a CHILD node, not the room's root script:
+## a script override on an instanced inherited-scene root does not bind in Godot
+## (the root keeps BaseRoom's script), which is why TestRoom had the same shape.
+
+const ARENA_SCENE: String = "res://scenes/world/Arena.tscn"
+const ARENA_SPAWN: String = "default"
+const BATTLE_SCENE: String = "res://scenes/battle/BattleScene.tscn"
+
+var _scenarios: Array[ArenaScenario] = []
+
+# BattleLogWindow does not exist yet (Task 15); Task 16 tightens this type.
+@onready var _menu: ArenaScenarioMenu = get_parent().get_node("UI/ArenaScenarioMenu")
+@onready var _log_window: Node = get_parent().get_node("UI/BattleLogWindow")
+@onready var _player: Player = get_parent().get_node("Player")
+
+
+func _ready() -> void:
+	_scenarios = ArenaScenarios.load_all()
+	get_parent().get_node("ScenarioTerminal").activated.connect(_on_scenario_terminal)
+	get_parent().get_node("LogTerminal").activated.connect(_on_log_terminal)
+	_menu.scenario_chosen.connect(_on_scenario_chosen)
+	_menu.cancelled.connect(_on_menu_closed)
+	# BattleLogWindow gains its real type in Task 16; until then the Node-typed
+	# reference talks to it dynamically.
+	_log_window.connect("close_requested", _on_log_window_closed)
+
+
+func _on_scenario_terminal() -> void:
+	if _scenarios.is_empty():
+		push_warning("ArenaController: no scenarios in %s" % ArenaScenarios.SCENARIO_DIR)
+		return
+	_player.set_menu_blocked(true)
+	_menu.open(ArenaScenarios.display_names(_scenarios))
+
+
+func _on_menu_closed() -> void:
+	_player.set_menu_blocked(false)
+
+
+func _on_scenario_chosen(index: int) -> void:
+	_player.set_menu_blocked(false)
+	launch(_scenarios[index])
+
+
+func _on_log_terminal() -> void:
+	_player.set_menu_blocked(true)
+	_log_window.call("open")
+
+
+func _on_log_window_closed() -> void:
+	_player.set_menu_blocked(false)
+
+
+## Install the roster and the battle context for `scenario`. Split out from
+## launch() so it is testable without a scene change.
+static func prepare_launch(scenario: ArenaScenario) -> void:
+	PartyManager.load_roster(scenario.party, scenario.reset_on_launch)
+	BattleContext.configure(scenario.enemies, scenario.background_id,
+		ARENA_SCENE, ARENA_SPAWN, true, scenario.id)
+
+
+func launch(scenario: ArenaScenario) -> void:
+	prepare_launch(scenario)
+	SceneManager.change_scene(BATTLE_SCENE)

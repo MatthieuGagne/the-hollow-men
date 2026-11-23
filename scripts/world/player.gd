@@ -13,6 +13,7 @@ var _moving: bool = false
 ## how `position` is already externally read/written. Default: facing down.
 var facing: Vector2i = Vector2i(0, 1)
 var _input_blocked: bool = false
+var _menu_blocked: bool = false
 var _interact_awaiting_release: bool = false
 var _world_layer: TileMapLayer
 
@@ -28,7 +29,7 @@ func setup(layer: TileMapLayer) -> void:
 
 func _process(_delta: float) -> void:
 	z_index = int(position.y) + TILE_SIZE / 2
-	if not _moving and not _input_blocked:
+	if not _moving and not _input_blocked and not _menu_blocked:
 		for action: String in ["move_up", "move_down", "move_left", "move_right"]:
 			if Input.is_action_pressed(action):
 				_try_move(action)
@@ -38,6 +39,8 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _menu_blocked:
+		return
 	if event.is_action_released("interact"):
 		_interact_awaiting_release = false
 	if event.is_action_pressed("interact", false) and _input_blocked:
@@ -91,6 +94,13 @@ func get_facing_cell() -> Vector2i:
 
 func set_facing(dir: Vector2i) -> void:
 	facing = dir
+
+
+## Freeze movement and interaction while a modal dev menu is open. Distinct from
+## _input_blocked, which belongs to dialogue and forwards `interact` to
+## DialogueManager.
+func set_menu_blocked(blocked: bool) -> void:
+	_menu_blocked = blocked
 
 
 func _on_dialogue_opened() -> void:
