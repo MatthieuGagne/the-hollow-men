@@ -91,6 +91,35 @@ func test_retry_with_a_valid_arena_scenario_rebuilds_a_full_health_party() -> vo
 		assert_eq(m.limit_gauge, 0.0, "%s must start with an empty limit gauge" % m.id)
 
 
+func _scenario_without_reset() -> ArenaScenario:
+	# reset_on_launch = false exists so a gauntlet can carry attrition between
+	# WON fights. A defeat ends the gauntlet, so a retry must still rebuild.
+	var s := ArenaScenario.new()
+	s.id = "gauntlet_no_reset"
+	s.display_name = "Gauntlet"
+	s.reset_on_launch = false
+	var e := ArenaPartyEntry.new()
+	e.character_id = "reid"
+	e.level = 1
+	s.party = [e]
+	s.enemies = "shade"
+	return s
+
+
+func test_retry_after_defeat_resets_even_when_the_scenario_opts_out() -> void:
+	var scenario := _scenario_without_reset()
+	ArenaController.prepare_launch(scenario)  # normal launch: carry-over allowed
+	var dead := _kill_party()
+	assert_false(dead[0].is_alive(), "precondition: the party is dead")
+
+	_scene._restart_scenario(scenario)  # the retry branch
+
+	for m: Combatant in PartyManager.get_active_members():
+		assert_true(m.is_alive(),
+			"%s must be revived after a defeat retry, whatever reset_on_launch says" % m.id)
+		assert_eq(m.current_hp, m.max_hp, "%s must be at full HP" % m.id)
+
+
 func test_the_defeat_menu_retry_signal_rebuilds_the_arena_party() -> void:
 	# The shipping path is the signal, not a direct handler call: prove the
 	# wiring in _ready() reaches the arena branch.

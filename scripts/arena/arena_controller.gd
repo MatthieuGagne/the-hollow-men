@@ -68,8 +68,12 @@ func _on_log_window_closed() -> void:
 
 ## Install the roster and the battle context for `scenario`. Split out from
 ## launch() so it is testable without a scene change.
-static func prepare_launch(scenario: ArenaScenario) -> void:
-	PartyManager.load_roster(scenario.party, scenario.reset_on_launch)
+##
+## `force_reset` overrides the scenario's reset_on_launch. It exists for defeat
+## retries: reset_on_launch = false means "carry attrition between won fights",
+## but a defeat ends a gauntlet, so a retry must always rebuild the roster.
+static func prepare_launch(scenario: ArenaScenario, force_reset: bool = false) -> void:
+	PartyManager.load_roster(scenario.party, scenario.reset_on_launch or force_reset)
 	BattleContext.configure(scenario.enemies, scenario.background_id,
 		ARENA_SCENE, ARENA_SPAWN, true, scenario.id)
 

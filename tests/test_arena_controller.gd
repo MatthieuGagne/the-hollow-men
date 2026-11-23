@@ -53,6 +53,33 @@ func test_prepare_records_the_scenario_id_for_the_log_header() -> void:
 	assert_eq(BattleContext.scenario_id, "t")
 
 
+func test_prepare_without_reset_carries_runtime_state() -> void:
+	# The gauntlet contract Task 3 established: a normal launch honours
+	# reset_on_launch = false and keeps the members' runtime state.
+	var s := _scenario()
+	s.reset_on_launch = false
+	ArenaController.prepare_launch(s)
+	PartyManager.get_active_members()[0].current_hp = 1
+
+	ArenaController.prepare_launch(s)
+
+	assert_eq(PartyManager.get_active_members()[0].current_hp, 1,
+		"a normal launch must still carry the wounded member forward")
+
+
+func test_prepare_force_reset_overrides_the_scenarios_carry_over() -> void:
+	var s := _scenario()
+	s.reset_on_launch = false
+	ArenaController.prepare_launch(s)
+	PartyManager.get_active_members()[0].current_hp = 1
+
+	ArenaController.prepare_launch(s, true)
+
+	var member: Combatant = PartyManager.get_active_members()[0]
+	assert_true(member.is_alive(), "force_reset must rebuild the member")
+	assert_eq(member.current_hp, member.max_hp, "force_reset must restore full HP")
+
+
 func test_log_terminal_without_a_usable_window_does_not_block_the_player() -> void:
 	# _log_window is Node-typed until Task 16. A stand-in that has the close
 	# signal but no open() cannot honour the contract; blocking first would

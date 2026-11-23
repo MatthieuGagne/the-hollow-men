@@ -813,10 +813,19 @@ func _on_retry_requested() -> void:
 	if BattleContext.scenario_id != "":
 		var scenario := ArenaScenarios.find_by_id(BattleContext.scenario_id)
 		if scenario != null:
-			ArenaController.prepare_launch(scenario)
-		else:
-			push_warning("BattleScene: unknown arena scenario '%s' — retrying with the current roster"
-				% BattleContext.scenario_id)
+			_restart_scenario(scenario)
+			return
+		push_warning("BattleScene: unknown arena scenario '%s' — retrying with the current roster"
+			% BattleContext.scenario_id)
+	SceneManager.change_scene(BATTLE_SCENE)
+
+
+## Re-run `scenario` after a defeat. force_reset is deliberate: with
+## reset_on_launch = false the scenario only means "carry attrition between won
+## fights". A defeat ends the gauntlet, and retrying it with a dead party is
+## never the useful behaviour.
+func _restart_scenario(scenario: ArenaScenario) -> void:
+	ArenaController.prepare_launch(scenario, true)
 	SceneManager.change_scene(BATTLE_SCENE)
 
 
