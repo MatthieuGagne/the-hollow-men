@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ArenaScenario" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/arena/arena_scenario.gd" id="1_scenario"]
+[ext_resource type="Script" path="res://scripts/arena/arena_party_entry.gd" id="2_entry"]
+
+[sub_resource type="Resource" id="entry_reid"]
+script = ExtResource("2_entry")
+character_id = "reid"
+level = 5
+
+[sub_resource type="Resource" id="entry_iris"]
+script = ExtResource("2_entry")
+character_id = "iris"
+level = 5
+
+[resource]
+script = ExtResource("1_scenario")
+id = "boss_captain"
+display_name = "03 Reid + Iris vs Captain"
+party = Array[ExtResource("2_entry")]([SubResource("entry_reid"), SubResource("entry_iris")])
+enemies = "security_captain,security_rookie"
+background_id = "alley"
+reset_on_launch = true
