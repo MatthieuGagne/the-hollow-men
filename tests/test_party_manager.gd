@@ -232,3 +232,22 @@ func test_load_roster_without_reset_drops_members_not_in_the_scenario() -> void:
 	var members := PartyManager.get_active_members()
 	assert_eq(members.size(), 1)
 	assert_eq(members[0].id, "iris")
+
+
+func test_load_roster_without_reset_rebuilds_a_repeated_id_as_a_distinct_combatant() -> void:
+	PartyManager.reset_to_new_game()
+	PartyManager.load_roster([_arena_entry("reid", 1), _arena_entry("reid", 2)], false)
+	var members := PartyManager.get_active_members()
+	assert_eq(members.size(), 2)
+	assert_ne(members[0], members[1], "a repeated id must not alias one Combatant across slots")
+	assert_eq(members[0].level, 1)
+	assert_eq(members[1].level, 2)
+
+func test_load_roster_without_reset_clamps_hp_and_pp_on_a_level_down_carry() -> void:
+	PartyManager.reset_to_new_game()
+	PartyManager.load_roster([_arena_entry("reid", 7)], true)
+	PartyManager.load_roster([_arena_entry("reid", 3)], false)
+	var reid: Combatant = PartyManager.get_active_members()[0]
+	assert_eq(reid.level, 3)
+	assert_true(reid.current_hp <= reid.max_hp, "HP must be clamped to the lower level's maximum")
+	assert_true(reid.current_pp <= reid.max_pp, "PP must be clamped to the lower level's maximum")

@@ -73,7 +73,10 @@ func add_member_at_level(id: String, level: int) -> void:
 #                 limit gauge, no statuses, no Pressure. Two runs are comparable.
 # reset = false → members already in the roster are carried over with their
 #                 runtime state intact; members the scenario does not list are
-#                 dropped; new ones join at full HP.
+#                 dropped; new ones join at full HP. Carried members get `level`
+#                 assigned directly instead of via set_level() on purpose:
+#                 set_level() full-heals, which is exactly what reset = false
+#                 must not do.
 #
 # Progression is set to the scenario's level with zero XP progress into it, so a
 # victory's award_xp does not immediately re-level the member.
@@ -87,7 +90,13 @@ func load_roster(entries: Array, reset: bool = true) -> void:
 		set_progression(entry.character_id, entry.level, 0)
 		var kept: Combatant = carried.get(entry.character_id, null)
 		if kept != null:
+			carried.erase(entry.character_id)  # a repeat id rebuilds fresh, never aliases
 			kept.level = entry.level
+			# max_hp/max_pp are computed off `level`, so a level-down carry can
+			# leave HP/PP above the new maxima. Clamp rather than refill: a
+			# wounded member stays wounded.
+			kept.current_hp = mini(kept.current_hp, kept.max_hp)
+			kept.current_pp = mini(kept.current_pp, kept.max_pp)
 			rebuilt.append(kept)
 			continue
 		var c := Combatant.from_definition(GameData.get_definition(entry.character_id))

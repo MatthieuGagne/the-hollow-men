@@ -102,3 +102,10 @@ func test_enemy_ids_returns_trimmed_list() -> void:
 
 func test_reset_on_launch_defaults_true() -> void:
 	assert_true(ArenaScenario.new().reset_on_launch)
+
+
+func test_duplicate_party_character_id_is_an_error() -> void:
+	var s := _valid()
+	s.party = [_entry("reid", 1), _entry("reid", 2)]
+	assert_string_contains(s.validation_error(), "reid")
+	assert_string_contains(s.validation_error(), "duplicate")

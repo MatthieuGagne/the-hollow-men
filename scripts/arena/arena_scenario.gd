@@ -36,6 +36,7 @@ func validation_error() -> String:
 		return "display_name is empty"
 	if party.is_empty():
 		return "party is empty"
+	var seen_ids: Dictionary = {}
 	for entry: ArenaPartyEntry in party:
 		if entry == null:
 			return "party contains a null entry"
@@ -45,6 +46,9 @@ func validation_error() -> String:
 			return "'%s' is not a player character" % entry.character_id
 		if entry.level < MIN_LEVEL:
 			return "level %d for '%s' is below %d" % [entry.level, entry.character_id, MIN_LEVEL]
+		if seen_ids.has(entry.character_id):
+			return "duplicate party character id '%s'" % entry.character_id
+		seen_ids[entry.character_id] = true
 	var ids := enemy_ids()
 	if ids.is_empty():
 		return "enemies is empty"
