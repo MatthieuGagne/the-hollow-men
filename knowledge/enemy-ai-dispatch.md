@@ -8,7 +8,8 @@ tags: [battle, godot, gdscript, ai]
 ## Core interface (issue #92)
 
 - `EnemyAI` (`scripts/battle/enemy_ai.gd`) extends `Resource`; virtual interface `resolve_action(combatant, party, enemies, add_enemy_fn) -> Dictionary`; base class implements attack-random-living-target. `enemies`/`add_enemy_fn` are unused in the base but part of the signature so summoning/ally-checking subclasses match
-- Returns `{"action": "attack", "target": t, "damage": d}` or `{}` (buff/summon/no targets) — callers must guard with `result.get("action") == "attack"` before accessing keys
+- Returns an action descriptor or `{}` (AI declined to act). Attacks: `{"action": "attack", "target": t, "damage": d, "hp_before": hp}`. Non-attack turns return their own descriptor — `{"action": "buff"|"debuff"|"summon", "label": "...", "target": t?}` — so the arena battle log can record them (#186); before that they returned `{}` and were silently dropped. Callers that act on damage still guard with `result.get("action") == "attack"`
+- **Every AI damage application goes through `EnemyAI.attack_result(combatant, target)`**, the shared helper that captures `hp_before` *before* `take_damage` and builds the dict. `take_damage` clamps at 0, so reconstructing `hp_before` as `current_hp + damage` overstates both pre-hit HP and damage on killing blows (#186). No AI file may call `take_damage` directly
 - `_resolve_enemy_action(combatant)` guards `if combatant.ai == null: return {}`; `_begin_enemy_turn` and `_enemy_attack_without_interrupting` both delegate to it
 - `Combatant.ai_state: Dictionary` (runtime var, not @export) holds per-instance AI memory; cleared by `reset_runtime_state()` — see [[combatants-and-definitions]]
 
