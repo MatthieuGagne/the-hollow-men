@@ -3,7 +3,7 @@ extends Node
 
 ## Owns the arena's behaviour. This is a CHILD node, not the room's root script:
 ## a script override on an instanced inherited-scene root does not bind in Godot
-## (the root keeps BaseRoom's script), which is why TestRoom had the same shape.
+## (the root keeps BaseRoom's script), so the arena keeps its behaviour in a child.
 
 const ARENA_SCENE: String = "res://scenes/world/Arena.tscn"
 const ARENA_SPAWN: String = "default"
