@@ -10,7 +10,7 @@ How the overworld hands off into battles and books the results on return.
 ## BattleContext Handoff (issue #119)
 
 - `BattleContext` autoload (`scripts/autoload/battle_context.gd`), no `class_name` (would collide with the autoload name in Godot 4)
-- `configure(p_enemies, p_background_id, p_return_scene, p_return_spawn)` — all default `""`; always overwrites all four fields, so `configure()` with no args is the GUT `before_each` reset
+- `configure(p_enemies, p_background_id, p_return_scene, p_return_spawn, p_log_battle := false, p_scenario_id := "")` — fields default to `""` / `false`; always overwrites all six, so `configure()` with no args is the GUT `before_each` reset and a story battle can never inherit arena logging from a previous encounter
 - `enemies` is a comma-separated string of **combatant ids** resolved via `GameData.get_definition(id)` (not .tres paths)
 - Non-destructive read design: BattleScene reads fields without clearing them, so defeat→retry reload reuses the same encounter. The producer (CutsceneZone/BattleEncounter) owns clearing by always fully configuring a fresh context — a narrative-only zone CLEARS stale enemy tables rather than preserving them
 - `BattleScene._spawn_enemies()` falls back to `GameData.get_definition("shade")` when `BattleContext.enemies` is empty; `BattleEncounter` (`scripts/world/battle_encounter.gd`) has the same explicit producer-side fallback (`static _resolve_enemies(custom)` → `DEFAULT_ENEMIES` "shade"), reads `scene.scene_file_path` for return_scene, then one atomic `configure(...)`
@@ -28,7 +28,7 @@ How the overworld hands off into battles and books the results on return.
 - The old TestRoom harness is gone: `TestRoom`, `RandomEncounterController` (`random_encounter_controller.gd`), `BossTrigger` (`boss_trigger.gd`) and its four `test_room_*` flags were all deleted with #186. No script or scene references them; `tests/test_known_flags.gd` asserts no `test_room_*` manifest entry remains
 - `scenes/world/Arena.tscn` — a `BaseRoom` reachable only via DebugOverlay's arena jump (F11 `debug_arena`) — is now the only combat harness. Its behaviour lives on a child `ArenaController`, not a root script override; the root keeps `base_room.gd` (see [[scene-and-resource-serialization]])
 - Harness fights are authored resources, not trigger scripts: `arena/scenarios/*.tres` (`ArenaScenario`), validated/discovered by `ArenaScenarios.load_all()`, listed by the scenario terminal, and launched through `ArenaController.prepare_launch` → `PartyManager.load_roster(scenario.party, ...)` + one full `BattleContext.configure(enemies, background_id, ARENA_SCENE, "default", true, scenario.id)` → `SceneManager.change_scene(BattleScene)`. Battles return to `res://scenes/world/Arena.tscn` at spawn `default`
-- The game's own encounters still use the producers above: `BattleEncounter` (Area2D `body_entered`) and `CutsceneZone` (plus `world.gd`'s step-driven path) configure `BattleContext` for story battles, which never set `log_battle` and so write no log files
+- The game's own encounters still use the producers above: `BattleEncounter` (Area2D `body_entered`) and `CutsceneZone` configure `BattleContext` for story battles, which never set `log_battle` and so write no log files. `world.gd`'s `on_player_stepped()` is legacy — nothing calls it
 
 ## Related
 
