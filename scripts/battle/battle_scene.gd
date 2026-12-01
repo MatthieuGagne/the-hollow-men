@@ -80,6 +80,9 @@ var _target_cursors: Array[Sprite2D] = []
 var _cursor_layer: Node2D
 var _hand_texture: ImageTexture
 var _pre_pause_state: BattleState = BattleState.TICKING
+## Party members whose gauge is full, in the order they filled (#196). Turn
+## selection serves the front; same-frame fills keep party order.
+var _ready_queue: Array[Combatant] = []
 ## Seconds of non-ENDED, non-PAUSED battle time; the log's monotonic clock.
 var _elapsed: float = 0.0
 ## Set in _ready() only when BattleContext.log_battle. Public so tests can assert
@@ -252,6 +255,7 @@ func _process(delta: float) -> void:
 		_check_win_loss()
 	elif _state == BattleState.AWAITING_INPUT or _state == BattleState.SELECTING_ALLY \
 			or _state == BattleState.SELECTING_ENEMY:
+		_tick_party_atb(delta)
 		for combatant in enemies:
 			combatant.tick_atb(delta)
 			combatant_updated.emit(combatant)
@@ -329,15 +333,44 @@ func _tick_skip_cooldowns(delta: float) -> void:
 			combatant.skip_cooldown = maxf(combatant.skip_cooldown - delta, 0.0)
 
 
+## Fills every party gauge and queues members that are newly full. The member
+## currently choosing is never queued; a skipper re-queues at the back.
+func _tick_party_atb(delta: float) -> void:
+	for combatant in party:
+		combatant.tick_atb(delta)
+		combatant_updated.emit(combatant)
+	for combatant in party:
+		if combatant.atb_full() and not combatant.is_dead() and combatant != _active \
+				and not _ready_queue.has(combatant):
+			_ready_queue.append(combatant)
+
+
+## Front of the ready queue that can act now; drops dead members, leaves
+## skippers in place until their cooldown ends.
+func _next_ready_party_member() -> Combatant:
+	var i: int = 0
+	while i < _ready_queue.size():
+		var c: Combatant = _ready_queue[i]
+		if c.is_dead() or not c.atb_full():
+			_ready_queue.remove_at(i)
+			continue
+		if not c.is_skipping():
+			_ready_queue.remove_at(i)
+			return c
+		i += 1
+	return null
+
+
 func _tick_atb(delta: float) -> void:
-	for combatant in party + enemies:
+	_tick_party_atb(delta)
+	for combatant in enemies:
 		combatant.tick_atb(delta)
 		combatant_updated.emit(combatant)
 
-	for combatant in party:
-		if combatant.atb_full() and not combatant.is_dead() and not combatant.is_skipping():
-			_begin_player_turn(combatant)
-			return
+	var next: Combatant = _next_ready_party_member()
+	if next != null:
+		_begin_player_turn(next)
+		return
 
 	for combatant in enemies:
 		if combatant.atb_full() and not combatant.is_dead() and not combatant.is_skipping():
@@ -346,6 +379,7 @@ func _tick_atb(delta: float) -> void:
 
 
 func _begin_player_turn(combatant: Combatant) -> void:
+	_ready_queue.erase(combatant)
 	_active = combatant
 	_state = BattleState.AWAITING_INPUT
 	_action_menu.setup(_active)
