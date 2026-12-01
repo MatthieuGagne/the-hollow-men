@@ -45,6 +45,12 @@ func get_definition(id: String) -> CombatantDefinition:
 	return _registry[id]
 
 
+## Non-asserting existence check. get_definition() asserts on an unknown id,
+## which is right for game code and wrong for validating authored arena data.
+func has_definition(id: String) -> bool:
+	return _registry.has(id)
+
+
 ## Ids of every registered player character (CharacterDefinition), excluding enemies.
 func get_player_character_ids() -> Array[String]:
 	var ids: Array[String] = []

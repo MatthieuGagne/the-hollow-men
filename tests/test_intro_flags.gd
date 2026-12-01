@@ -1,6 +1,35 @@
 extends BaseRoomTest
 
 const SLOT: int = 0
+## This suite writes, reads, and deletes slot 0; never point GUT at the
+## developer's real save. Teardown clears this constant, never the mutable global.
+const SCRATCH_DIR: String = "user://test_saves_intro/"
+
+
+func before_all() -> void:
+	SaveManager.set_save_dir(SCRATCH_DIR)
+	DirAccess.make_dir_recursive_absolute(SCRATCH_DIR)
+
+
+func after_all() -> void:
+	_clear_scratch_dir()
+	DirAccess.remove_absolute(SCRATCH_DIR)
+	SaveManager.reset_save_dir()
+
+
+func _clear_scratch_dir() -> void:
+	var dir := DirAccess.open(SCRATCH_DIR)
+	if dir == null:
+		return
+	dir.include_navigational = false
+	dir.include_hidden = false
+	dir.list_dir_begin()
+	var entry: String = dir.get_next()
+	while entry != "":
+		if not dir.current_is_dir():
+			dir.remove(entry)
+		entry = dir.get_next()
+	dir.list_dir_end()
 
 
 func before_each() -> void:
@@ -16,7 +45,7 @@ func after_each() -> void:
 
 
 func _remove_slot(slot: int) -> void:
-	var path := SaveManager._save_path(slot)
+	var path := SCRATCH_DIR + "hollow_men_save_%d.tres" % slot
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(path)
 

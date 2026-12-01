@@ -1,7 +1,35 @@
 extends BaseRoomTest
 
 
-const _SAVE_SLOT_PATH: String = "user://hollow_men_save_0.tres"
+const SCRATCH_DIR: String = "user://test_saves_debug_overlay/"
+const _SAVE_SLOT_PATH: String = SCRATCH_DIR + "hollow_men_save_0.tres"
+
+
+func before_all() -> void:
+	# F5 writes slot 0; never aim that at the developer's real save.
+	SaveManager.set_save_dir(SCRATCH_DIR)
+	DirAccess.make_dir_recursive_absolute(SCRATCH_DIR)
+
+
+func after_all() -> void:
+	_clear_scratch_dir()
+	DirAccess.remove_absolute(SCRATCH_DIR)
+	SaveManager.reset_save_dir()
+
+
+func _clear_scratch_dir() -> void:
+	var dir := DirAccess.open(SCRATCH_DIR)
+	if dir == null:
+		return
+	dir.include_navigational = false
+	dir.include_hidden = false
+	dir.list_dir_begin()
+	var entry: String = dir.get_next()
+	while entry != "":
+		if not dir.current_is_dir():
+			dir.remove(entry)
+		entry = dir.get_next()
+	dir.list_dir_end()
 
 
 func after_each() -> void:
@@ -123,3 +151,32 @@ func test_debug_new_game_clears_flags() -> void:
 		t.kill()
 	assert_eq(GameState._flags, {})
 	GameState.clear_flags()
+
+
+# --- Arena jump (#186) ---
+
+func test_debug_arena_action_exists() -> void:
+	assert_true(InputMap.has_action("debug_arena"),
+		"F11 must be bound so the arena is reachable from any scene")
+
+
+func test_arena_scene_path_points_at_an_existing_scene() -> void:
+	assert_true(ResourceLoader.exists(DebugOverlay.ARENA_SCENE))
+
+
+func test_debug_save_refuses_inside_the_arena() -> void:
+	_remove_save_slot()
+	watch_signals(SaveManager)
+	var arena: Node = load(DebugOverlay.ARENA_SCENE).instantiate()
+	var previous_scene: Node = get_tree().current_scene
+	get_tree().root.add_child(arena)
+	get_tree().current_scene = arena
+	assert_eq(arena.scene_file_path, DebugOverlay.ARENA_SCENE,
+		"precondition: the save guard keys off the current scene path")
+	DebugOverlay._debug_save()
+	get_tree().current_scene = previous_scene
+	arena.free()
+	assert_signal_not_emitted(SaveManager, "game_saved",
+		"F5 in the arena must never write a save slot")
+	assert_false(FileAccess.file_exists(_SAVE_SLOT_PATH),
+		"scenario roster/progression must not overwrite the developer's slot 0")

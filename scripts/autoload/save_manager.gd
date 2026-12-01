@@ -10,10 +10,37 @@ signal game_loaded(slot: int)  ## slot == -1 means a fresh new_game()
 const CURRENT_VERSION: int = 4
 const STARTING_SCENE: String = "res://scenes/world/Rooftop.tscn"
 const STARTING_SPAWN: String = ""
+const SAVE_DIR: String = "user://"
+
+## Every filesystem operation goes through this instead of SAVE_DIR. Production
+## never changes it; the test suite points it at a scratch directory so it can
+## never read, overwrite, or delete the developer's real saves.
+static var _save_dir: String = SAVE_DIR
+
+
+## Redirect the save layer's filesystem target. For TESTS only — production
+## never calls this. A missing trailing slash is added so _save_path() can
+## concatenate file names directly. Anything that is not a real `user://`
+## subdirectory (empty path, `res://`, the bare user root) is rejected, so a
+## stray call can never aim a write/delete at the user data root.
+static func set_save_dir(path: String) -> void:
+	var normalised: String = path if path.ends_with("/") else path + "/"
+	if not normalised.begins_with("user://") or normalised == "user://":
+		push_warning("SaveManager: refusing save directory %s" % path)
+		return
+	_save_dir = normalised
+
+
+static func reset_save_dir() -> void:
+	_save_dir = SAVE_DIR
+
+
+static func save_dir() -> String:
+	return _save_dir
 
 
 func _save_path(slot: int) -> String:
-	return "user://hollow_men_save_%d.tres" % slot
+	return _save_dir + "hollow_men_save_%d.tres" % slot
 
 
 ## Snapshot current state to a slot. scene/spawn default to the live scene tree

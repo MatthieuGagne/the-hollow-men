@@ -39,7 +39,7 @@ ls <worktree_path>/.godot 2>$null && ls <worktree_path>/assets/tilesets/placehol
 If the map still renders empty after init, the TMX cache is stale — delete and reimport:
 
 ```sh
-rm .godot/imported/test_room.tmx-*.md5 .godot/imported/test_room.tmx-*.tscn
+rm .godot/imported/arena.tmx-*.md5 .godot/imported/arena.tmx-*.tscn
 & (& ./scripts/godot_path.ps1) --headless --editor --quit --path .
 ```
 

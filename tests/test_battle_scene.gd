@@ -1333,3 +1333,87 @@ func test_self_ability_cost_failure_keeps_the_turn() -> void:
 		"the SELF ability's row must be re-evaluated against current HP")
 	assert_almost_eq(s._action_menu._rows[1].modulate.a, ActionMenu.GREY_ALPHA, 0.001,
 		"the unaffordable row must visibly grey")
+
+
+# --- #196: active-time menus ---------------------------------------------------
+
+func _three_member_scene() -> BattleScene:
+	PartyManager.add_member(Combatant.from_definition(load("res://characters/iris.tres")))
+	PartyManager.add_member(Combatant.from_definition(load("res://characters/karim.tres")))
+	var s: BattleScene = load("res://scenes/battle/BattleScene.tscn").instantiate()
+	add_child_autofree(s)
+	for e in s.enemies:
+		e.atb = 0.0
+	return s
+
+
+func test_ally_gauge_fills_while_menu_open() -> void:
+	var s := _three_member_scene()
+	var iris: Combatant = s.party[1]
+	iris.atb = 0.0
+	s._begin_player_turn(s.party[0])
+	s._process(0.1)
+	assert_gt(iris.atb, 0.0, "ally gauge must rise in AWAITING_INPUT")
+	assert_eq(s._state, s.BattleState.AWAITING_INPUT, "menu stays open")
+
+
+func test_ally_gauge_fills_during_enemy_targeting() -> void:
+	var s := _three_member_scene()
+	var iris: Combatant = s.party[1]
+	iris.atb = 0.0
+	s._begin_player_turn(s.party[0])
+	s.execute_action("attack")
+	assert_eq(s._state, s.BattleState.SELECTING_ENEMY)
+	s._process(0.1)
+	assert_gt(iris.atb, 0.0, "ally gauge must rise in SELECTING_ENEMY")
+
+
+func test_ally_gauge_fills_during_ally_targeting() -> void:
+	var s := _three_member_scene()
+	var iris: Combatant = s.party[1]
+	iris.atb = 0.0
+	s._begin_player_turn(s.party[0])
+	s._state = s.BattleState.SELECTING_ALLY
+	s._process(0.1)
+	assert_gt(iris.atb, 0.0, "ally gauge must rise in SELECTING_ALLY")
+
+
+func test_active_member_gauge_does_not_change_while_choosing() -> void:
+	var s := _three_member_scene()
+	var reid: Combatant = s.party[0]
+	reid.atb = Combatant.ATB_MAX
+	s._begin_player_turn(reid)
+	s._process(0.1)
+	assert_eq(s._active, reid, "a full ally must not steal the open menu")
+
+
+func test_ready_allies_act_in_fill_order_not_party_order() -> void:
+	var s := _three_member_scene()
+	var reid: Combatant = s.party[0]
+	var iris: Combatant = s.party[1]
+	var karim: Combatant = s.party[2]
+	reid.atb = Combatant.ATB_MAX
+	iris.atb = 0.0
+	karim.atb = Combatant.ATB_MAX - 0.0001
+	s._begin_player_turn(reid)
+	s._process(0.05)  # karim fills first
+	iris.atb = Combatant.ATB_MAX
+	s._process(0.0)   # iris fills later
+	s.skip_turn()
+	s._process(0.0)
+	assert_eq(s._active, karim, "first filled acts first")
+	s.skip_turn()
+	s._process(0.0)
+	assert_eq(s._active, iris, "then the next to fill")
+
+
+func test_pause_during_input_freezes_all_gauges() -> void:
+	var s := _three_member_scene()
+	var iris: Combatant = s.party[1]
+	var enemy: Combatant = s.enemies[0]
+	iris.atb = 0.0
+	s._begin_player_turn(s.party[0])
+	s._toggle_pause()
+	s._process(0.5)
+	assert_almost_eq(iris.atb, 0.0, 0.0001, "party gauge frozen when paused")
+	assert_almost_eq(enemy.atb, 0.0, 0.0001, "enemy gauge frozen when paused")

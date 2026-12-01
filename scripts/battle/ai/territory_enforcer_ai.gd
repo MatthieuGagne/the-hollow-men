@@ -12,10 +12,10 @@ func resolve_action(combatant: Combatant, party: Array[Combatant], enemies: Arra
 			if backup != null:
 				combatant.ai_state["backup_called"] = true
 				add_enemy_fn.call(backup)
+				return {"action": "summon", "label": "Summon Backup"}
 		return {}
 	if living_party.is_empty():
 		return {}
 	var target: Combatant = living_party[randi() % living_party.size()]
 	var damage := maxi(1, floori(combatant.get_effective_stat(StatusEffect.StatAxis.STR) * 1.5 * randf_range(0.9, 1.1)))
-	target.take_damage(damage)
-	return {"action": "attack", "target": target, "damage": damage}
+	return EnemyAI.attack_result(target, damage)

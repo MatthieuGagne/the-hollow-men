@@ -11,7 +11,7 @@ Catalog of all wiki pages. Every page appears under exactly one category.
 
 ## World & Encounters
 
-- [[battle-context-and-world-triggers]] — BattleContext handoff, Player.stepped, RandomEncounterController, BossTrigger, TestRoom
+- [[battle-context-and-world-triggers]] — BattleContext handoff, BattleEncounter, Player.stepped, the arena as the only combat harness
 - [[dialogue-and-cutscenes]] — CutsceneZone, NPC hide_when_flag, input blocking, YarnSpinner C# bridge, ExamineObject
 
 ## Persistence & Progression

@@ -3,6 +3,7 @@ extends Node
 const CONFIG_PATH: String = "user://debug.cfg"
 const SETTING_KEY: String = "debug/overlay_enabled"
 const SAVE_SLOT: int = 0
+const ARENA_SCENE: String = "res://scenes/world/Arena.tscn"
 
 var _visible_flag: bool = false
 var _canvas: CanvasLayer
@@ -48,6 +49,9 @@ func _toggle() -> void:
 
 func _debug_save() -> void:
 	var scene := _current_scene_path()
+	if scene == ARENA_SCENE:
+		print("[debug] save refused: the arena is a dev harness, not a playthrough")
+		return
 	var ok := SaveManager.save(SAVE_SLOT)
 	print("[debug] save slot %d: %s (scene=%s)" % [SAVE_SLOT, "OK" if ok else "FAILED", scene])
 
@@ -69,6 +73,15 @@ func _debug_new_game() -> void:
 	print("[debug] new game")
 
 
+# Jump to the dev combat harness from any scene (#186). Never reachable in
+# normal play — the arena has no in-world entrance.
+func _debug_arena() -> void:
+	if _current_scene_path() == ARENA_SCENE:
+		return
+	print("[debug] entering arena")
+	SceneManager.change_scene(ARENA_SCENE)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("debug_toggle"):
 		_toggle()
@@ -78,6 +91,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_debug_load()
 	elif event.is_action_pressed("debug_new_game"):
 		_debug_new_game()
+	elif event.is_action_pressed("debug_arena"):
+		_debug_arena()
 
 
 func notify_position(pos: Vector2, tile: Vector2i) -> void:

@@ -18,17 +18,17 @@ the shared wiki (see the pointers per section).
 
 > Engine-generic rules promoted to the shared wiki: C:\Code\knowledge\godot-stale-class-registry.md
 
-- The project observations backing each rule are preserved in the topic pages: [[combatants-and-definitions]] (CharacterDefinition growth fields, Combatant getters, EnemyDefinition.xp_reward), [[battle-context-and-world-triggers]] (RandomEncounterController, BossTrigger, TestRoom, Player.stepped signal), [[progression-and-party]] (Progression), [[save-system]] (SaveData, KnownFlags MANIFEST, PartyMemberSave), [[battle-scene-state-machine]] (build_victory_text), [[gut-testing]] (BaseRoomTest)
+- The project observations backing each rule are preserved in the topic pages: [[combatants-and-definitions]] (CharacterDefinition growth fields, Combatant getters, EnemyDefinition.xp_reward), [[battle-context-and-world-triggers]] (Player.stepped signal, arena harness), [[progression-and-party]] (Progression), [[save-system]] (SaveData, KnownFlags MANIFEST, PartyMemberSave), [[battle-scene-state-machine]] (build_victory_text), [[gut-testing]] (BaseRoomTest)
 - **`@export` on a `class_name` is a registry-surface change** — headless `--import` must run before the next GUT run or the new property is invisible to tests (`Invalid access to property or key`). Confirmed 2026-08-31 (`CutsceneZone.next_spawn_point`).
 
 ## Instanced-scene script override (bug found in #141)
 
 > Engine-generic rules promoted to the shared wiki: C:\Code\knowledge\godot-serialization-gotchas.md (the property-line-vs-header-attribute rule, how to confirm, the correct general pattern, and the historical wrong-memory note)
 
-- **Symptoms seen (#141):** TestRoom's win counter never incremented (boss never unlocked) and RoomPOC never seeded its full party — both because the header-attribute override was silently ignored, so the override `_ready` never ran
-- **Fixes used:** RoomPOC (`fix/roompoc-script-override`) corrected the override to a property line — the root now binds `room_poc.gd`. TestRoom moved the bookkeeping into a child node's `_ready` (`RandomEncounterController`), which always runs — also a valid fix when you don't need the root itself to carry the script (see [[battle-context-and-world-triggers]])
+- **Symptoms seen (#141):** the then-existing TestRoom's win counter never incremented (boss never unlocked) and RoomPOC never seeded its full party — both because the header-attribute override was silently ignored, so the override `_ready` never ran
+- **Fixes used:** RoomPOC (`fix/roompoc-script-override`) corrected the override to a property line — the root now binds `room_poc.gd`. The harness moved its bookkeeping into a child node's `_ready`, which always runs — also a valid fix when you don't need the root itself to carry the script. The arena uses that pattern today: its behaviour is on the child `ArenaController`, and the root keeps `base_room.gd` (see [[battle-context-and-world-triggers]])
 - **Prevention (committed):** `tests/test_room_script_overrides.gd` — a lint test that scans `res://scenes/**/*.tscn` and fails if any `[node ...]` header line contains `script=ExtResource`, plus an assertion that RoomPOC's root carries `room_poc.gd`
-- Every working script attachment in this project — Player, BossTrigger, FlickeringLight — uses the property-line form
+- Every working script attachment in this project — Player, ArenaController, FlickeringLight — uses the property-line form
 
 ## YATI / TMX Gotchas
 
@@ -42,5 +42,5 @@ the shared wiki (see the pointers per section).
 
 - [[ability-effect-system]] — the effect resources these rules serialize
 - [[gut-testing]] — how stale-registry failures present in GUT runs
-- [[battle-context-and-world-triggers]] — TestRoom.tscn assembly using these rules
+- [[battle-context-and-world-triggers]] — the arena harness and RoomPOC using these rules
 - [[dialogue-and-cutscenes]] — TMX meta-properties feeding CutsceneZone/NPC exports
