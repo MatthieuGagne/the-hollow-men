@@ -7,11 +7,38 @@ extends GutTest
 ## distinct cells with the ArenaTerminal script attached.
 
 const ARENA_SCENE: String = "res://scenes/world/Arena.tscn"
+const TEST_LOG_DIR: String = "user://arena_test_scene/"
 
 var _saved_pending_position: Variant = null
 var _saved_pending_facing: Variant = null
 var _saved_pending_spawn: String = ""
 var _saved_has_pending_position: bool = false
+
+
+func _clear_dir(path: String) -> void:
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	dir.include_navigational = false
+	dir.include_hidden = false
+	dir.list_dir_begin()
+	var entry: String = dir.get_next()
+	while entry != "":
+		if not dir.current_is_dir():
+			dir.remove(entry)
+		entry = dir.get_next()
+	dir.list_dir_end()
+
+
+func before_all() -> void:
+	# Opening the log viewer reads BattleLog; keep it off the developer's real
+	# directory. Teardown clears this constant, never the mutable global.
+	BattleLog.set_log_dir(TEST_LOG_DIR)
+
+
+func after_all() -> void:
+	_clear_dir(TEST_LOG_DIR)
+	BattleLog.reset_log_dir()
 
 
 func before_each() -> void:
@@ -134,6 +161,16 @@ func test_ui_holds_the_battle_log_window() -> void:
 	assert_not_null(window, "Arena must hold the log viewer under UI")
 	assert_true(window is BattleLogWindow,
 		"UI/BattleLogWindow must be a BattleLogWindow instance")
+
+
+func test_battle_log_window_renders_natively_outside_the_pixel_viewport() -> void:
+	# An embedded subwindow is drawn inside the 320x180 stretched viewport and
+	# scaled down, which defeats the whole reason the viewer is a Window. The
+	# property must survive scene instantiation.
+	var arena := _spawn_arena()
+	var window: BattleLogWindow = arena.get_node("UI/BattleLogWindow")
+	assert_true(window.force_native,
+		"the log viewer must be a native OS window, not an embedded subwindow")
 
 
 func test_controller_resolves_the_battle_log_window() -> void:

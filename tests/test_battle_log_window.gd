@@ -4,23 +4,32 @@ extends GutTest
 ## fonts and a scrolling log would be unreadable there.
 ##
 ## The recorder is pointed at TEST_DIR so this suite never reads or deletes the
-## developer's real battle logs under `user://arena/`.
+## developer's real battle logs under `user://arena/`. Teardown clears the
+## constant TEST_DIR, never BattleLog.log_dir(): if before_all() never ran, the
+## global would still name the real directory.
 
 const WINDOW := preload("res://scenes/ui/BattleLogWindow.tscn")
-const TEST_DIR: String = "user://arena_test/"
+const TEST_DIR: String = "user://arena_test_window/"
 
 
-func _clear_logs() -> void:
-	var dir := DirAccess.open(BattleLog.log_dir())
+func _clear_dir(path: String) -> void:
+	var dir := DirAccess.open(path)
 	if dir == null:
 		return
-	for f: String in BattleLog.list_logs():
-		dir.remove(f)
+	dir.include_navigational = false
+	dir.include_hidden = false
+	dir.list_dir_begin()
+	var entry: String = dir.get_next()
+	while entry != "":
+		if not dir.current_is_dir():
+			dir.remove(entry)
+		entry = dir.get_next()
+	dir.list_dir_end()
 
 
 func _write_log(name: String, body: String) -> void:
-	DirAccess.make_dir_recursive_absolute(BattleLog.log_dir())
-	var f := FileAccess.open(BattleLog.log_dir() + name, FileAccess.WRITE)
+	DirAccess.make_dir_recursive_absolute(TEST_DIR)
+	var f := FileAccess.open(TEST_DIR + name, FileAccess.WRITE)
 	f.store_string(body)
 	f.close()
 
@@ -30,11 +39,12 @@ func before_all() -> void:
 
 
 func before_each() -> void:
-	_clear_logs()
+	_clear_dir(TEST_DIR)
 
 
 func after_all() -> void:
-	_clear_logs()
+	_clear_dir(TEST_DIR)
+	DirAccess.remove_absolute(TEST_DIR)
 	BattleLog.reset_log_dir()
 
 
@@ -42,10 +52,6 @@ func _window() -> BattleLogWindow:
 	var w: BattleLogWindow = WINDOW.instantiate()
 	add_child_autofree(w)
 	return w
-
-
-func test_root_is_a_window() -> void:
-	assert_true(_window() is Window)
 
 
 func test_open_lists_every_log_newest_first() -> void:

@@ -23,10 +23,17 @@ var _lines: PackedStringArray = []
 var _action_count: int = 0
 
 
-## Redirect the recorder's filesystem target. A missing trailing slash is added
-## so call sites can concatenate file names directly.
+## Redirect the recorder's filesystem target. For TESTS only — production never
+## calls this. A missing trailing slash is added so call sites can concatenate
+## file names directly. Anything that is not a real `user://` subdirectory (empty
+## path, `res://`, the bare user root) is rejected, so a stray call can never
+## aim prune()/flush() at the filesystem root.
 static func set_log_dir(path: String) -> void:
-	_log_dir = path if path.ends_with("/") else path + "/"
+	var normalised: String = path if path.ends_with("/") else path + "/"
+	if not normalised.begins_with("user://") or normalised == "user://":
+		push_warning("BattleLog: refusing log directory %s" % path)
+		return
+	_log_dir = normalised
 
 
 static func reset_log_dir() -> void:

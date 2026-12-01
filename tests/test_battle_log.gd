@@ -132,6 +132,21 @@ func test_set_log_dir_redirects_and_normalises_the_trailing_slash() -> void:
 	assert_eq(BattleLog.log_dir(), "user://arena_alt/")
 
 
+func test_set_log_dir_rejects_an_empty_path() -> void:
+	BattleLog.set_log_dir("")
+	assert_eq(BattleLog.log_dir(), BattleLog.LOG_DIR)
+
+
+func test_set_log_dir_rejects_a_non_user_path() -> void:
+	BattleLog.set_log_dir("res://arena/")
+	assert_eq(BattleLog.log_dir(), BattleLog.LOG_DIR)
+
+
+func test_set_log_dir_rejects_the_bare_user_root() -> void:
+	BattleLog.set_log_dir("user://")
+	assert_eq(BattleLog.log_dir(), BattleLog.LOG_DIR)
+
+
 func test_reset_log_dir_restores_the_production_directory() -> void:
 	BattleLog.set_log_dir(TEST_DIR)
 	BattleLog.reset_log_dir()

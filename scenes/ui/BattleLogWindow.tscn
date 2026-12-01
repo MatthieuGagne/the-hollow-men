@@ -7,6 +7,7 @@ title = "Arena battle logs"
 initial_position = 1
 size = Vector2i(900, 600)
 visible = false
+force_native = true
 script = ExtResource("1_window")
 
 [node name="Split" type="HSplitContainer" parent="."]

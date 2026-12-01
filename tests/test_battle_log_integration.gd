@@ -6,7 +6,8 @@ extends GutTest
 ##
 ## The recorder is pointed at TEST_DIR before the suite runs and restored in
 ## teardown, so this suite never reads or deletes the developer's real battle
-## logs under `user://arena/`.
+## logs under `user://arena/`. Teardown clears the constant, never the global:
+## if before_all() never ran, the global still names the real directory.
 ##
 ## The victory path is driven through battle_ended (the production signal) but
 ## with BattleScene's own _on_battle_ended handler disconnected first: that
@@ -15,15 +16,22 @@ extends GutTest
 ## signal and stays connected.
 
 const BATTLE := preload("res://scenes/battle/BattleScene.tscn")
-const TEST_DIR: String = "user://arena_test/"
+const TEST_DIR: String = "user://arena_test_integration/"
 
 
-func _clear_logs() -> void:
-	var dir := DirAccess.open(BattleLog.log_dir())
+func _clear_dir(path: String) -> void:
+	var dir := DirAccess.open(path)
 	if dir == null:
 		return
-	for f: String in BattleLog.list_logs():
-		dir.remove(f)
+	dir.include_navigational = false
+	dir.include_hidden = false
+	dir.list_dir_begin()
+	var entry: String = dir.get_next()
+	while entry != "":
+		if not dir.current_is_dir():
+			dir.remove(entry)
+		entry = dir.get_next()
+	dir.list_dir_end()
 
 
 func before_all() -> void:
@@ -31,12 +39,13 @@ func before_all() -> void:
 
 
 func before_each() -> void:
-	_clear_logs()
+	_clear_dir(TEST_DIR)
 	PartyManager.reset_to_new_game()
 
 
 func after_all() -> void:
-	_clear_logs()
+	_clear_dir(TEST_DIR)
+	DirAccess.remove_absolute(TEST_DIR)
 	BattleLog.reset_log_dir()
 	PartyManager.reset_to_new_game()
 	BattleContext.configure()
@@ -75,9 +84,9 @@ func test_story_battle_writes_no_log() -> void:
 
 
 func test_retention_keeps_only_the_newest_ten() -> void:
-	DirAccess.make_dir_recursive_absolute(BattleLog.log_dir())
+	DirAccess.make_dir_recursive_absolute(TEST_DIR)
 	for i in range(12):
-		var f := FileAccess.open(BattleLog.log_dir() +
+		var f := FileAccess.open(TEST_DIR +
 			"battle_20261122_0000%02d_000.log" % i, FileAccess.WRITE)
 		assert_not_null(f, "could not create log %d" % i)
 		f.store_string("x")
