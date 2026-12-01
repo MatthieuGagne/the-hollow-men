@@ -26,6 +26,7 @@ SceneManager (`scripts/autoload/scene_manager.gd`) is the scene-transition autol
 - Run GUT: `$godot = & ./scripts/godot_path.ps1; & $godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/`
 - **Never invoke `godot_console` directly** — launching it via its install symlink dies with `.NET: Assemblies not found` + signal 11. Always resolve the real Godot path via `scripts/godot_path.ps1` first.
 - PR-only integration — never merge locally to master
+- Dev combat harness: `scenes/world/Arena.tscn`, reachable in-game with **F11**; fights are authored as `.tres` in `arena/scenarios/`
 - Use the `run` skill to launch the game or editor — handles worktree init checks and stale-instance cleanup
 
 ## Feature Lifecycle

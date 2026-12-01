@@ -29,16 +29,10 @@ func test_empty_flags_clean() -> void:
 	assert_eq(result["errors"], [])
 
 
-func test_harness_flags_are_known() -> void:
-	var flags := {
-		"test_room_random_wins": 3,
-		"test_room_pending_random": false,
-		"test_room_pending_boss": false,
-		"test_room_harness_complete": true,
-	}
-	var result := KnownFlags.validate(flags)
-	assert_eq(result["warnings"].size(), 0, "harness flags must be in the manifest")
-	assert_eq(result["errors"].size(), 0, "harness flag types must match")
+func test_manifest_has_no_dead_test_room_flags() -> void:
+	for key: String in KnownFlags.MANIFEST:
+		assert_false(key.begins_with("test_room_"),
+			"the TestRoom harness is gone; '%s' has no writer" % key)
 
 
 func test_intro_beat_flags_are_known() -> void:
