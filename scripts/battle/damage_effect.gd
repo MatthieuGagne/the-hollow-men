@@ -28,15 +28,15 @@ func compute(user: Combatant, target: Combatant) -> int:
 
 
 # Deterministic base magnitude (pure; no RNG). Variance is applied separately
-# by Combatant.apply_damage_variance at resolution time. May be negative.
+# by Combatant.apply_damage_variance at resolution time.
 func _base_damage(user: Combatant, target: Combatant) -> int:
 	match kind:
 		Kind.PHYSICAL:
-			return user.get_effective_stat(StatusEffect.StatAxis.STR) \
-				- target.get_effective_stat(StatusEffect.StatAxis.DEF)
+			return Combatant.mitigate(user.get_effective_stat(StatusEffect.StatAxis.STR),
+				target.get_effective_stat(StatusEffect.StatAxis.DEF))
 		Kind.PIERCING:
 			return user.get_effective_stat(StatusEffect.StatAxis.STR)
 		Kind.PSYCHIC:
-			return user.get_effective_stat(StatusEffect.StatAxis.PSY) \
-				- target.get_effective_stat(StatusEffect.StatAxis.RES)
+			return Combatant.mitigate(user.get_effective_stat(StatusEffect.StatAxis.PSY),
+				target.get_effective_stat(StatusEffect.StatAxis.RES))
 	return 0
