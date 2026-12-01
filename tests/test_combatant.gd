@@ -72,13 +72,32 @@ func test_tick_atb_proportional_to_spd() -> void:
 
 
 func test_calculate_damage_within_expected_range() -> void:
-	# Reid STR=45 vs Shade DEF=15 → floor(30 * [0.9,1.1]) → [27,33]
+	# STR 45 vs DEF 15, K=40 → round(45*40/55)=33 → floor(33 * [0.9,1.1]) → [29,36]
 	var attacker := _make_combatant_with_stats(45, 0)
 	var target := _make_combatant_with_stats(0, 15)
 	for _i in range(200):
 		var dmg := Combatant.calculate_damage(attacker, target)
-		assert_gte(dmg, 27, "damage below minimum expected")
-		assert_lte(dmg, 33, "damage above maximum expected")
+		assert_gte(dmg, 29, "damage below minimum expected")
+		assert_lte(dmg, 36, "damage above maximum expected")
+
+
+func test_mitigate_is_ratio_with_defense_k() -> void:
+	assert_eq(Combatant.DEFENSE_K, 40)
+	assert_eq(Combatant.mitigate(45, 30), 26, "round(45*40/70)")
+	assert_eq(Combatant.mitigate(40, 40), 20, "DEF equal to K halves damage")
+	assert_eq(Combatant.mitigate(45, 0), 45, "zero DEF takes the full stat")
+
+
+func test_mitigate_defense_never_collapses_damage() -> void:
+	# Under subtraction, DEF 44 against STR 45 left 1 damage. Under the ratio,
+	# each DEF point removes a shrinking share, so doubling DEF never zeroes it.
+	assert_eq(Combatant.mitigate(45, 44), 21)
+	assert_eq(Combatant.mitigate(45, 88), 14)
+
+
+func test_mitigate_treats_negative_defense_as_zero() -> void:
+	assert_eq(Combatant.mitigate(45, -50), 45,
+		"debuffs below 0 must not divide by zero or exceed the raw stat")
 
 
 func test_calculate_damage_minimum_one() -> void:
@@ -430,10 +449,11 @@ func test_calculate_damage_uses_effective_stats() -> void:
 	buff.modifier = 20
 	buff.duration = 2
 	target.apply_effect(buff)
+	# Effective DEF 30 → round(40*40/70)=23 → [20,25]
 	for _i in range(100):
 		var dmg := Combatant.calculate_damage(attacker, target)
-		assert_gte(dmg, 9, "buffed DEF must reduce incoming damage (min)")
-		assert_lte(dmg, 11, "buffed DEF must reduce incoming damage (max)")
+		assert_gte(dmg, 20, "buffed DEF must reduce incoming damage (min)")
+		assert_lte(dmg, 25, "buffed DEF must reduce incoming damage (max)")
 
 
 func test_calculate_damage_mark_target_increases_damage() -> void:
@@ -449,10 +469,11 @@ func test_calculate_damage_mark_target_increases_damage() -> void:
 	debuff.modifier = -6
 	debuff.duration = 99
 	target.apply_effect(debuff)
+	# Effective DEF 4 → round(40*40/44)=36 → [32,39]
 	for _i in range(100):
 		var dmg := Combatant.calculate_damage(attacker, target)
 		assert_gte(dmg, 32, "marked DEF must increase incoming damage (min)")
-		assert_lte(dmg, 40, "marked DEF must increase incoming damage (max)")
+		assert_lte(dmg, 39, "marked DEF must increase incoming damage (max)")
 
 
 func test_territory_enforcer_loads_with_correct_stats() -> void:

@@ -306,7 +306,18 @@ static func apply_damage_variance(base: int) -> int:
 	return maxi(1, floori(base * randf_range(0.9, 1.1)))
 
 
+# Defence value that halves incoming damage. Each point of DEF/RES adds the
+# same share of effective HP, so stacking defence never reaches immunity (#189).
+const DEFENSE_K: int = 40
+
+
+# Single source of truth for defence mitigation: round(atk * K / (K + def)).
+# Negative defence (debuffs past zero) counts as zero.
+static func mitigate(atk: int, defense: int) -> int:
+	return roundi(float(atk) * DEFENSE_K / (DEFENSE_K + maxi(defense, 0)))
+
+
 static func calculate_damage(attacker: Combatant, target: Combatant) -> int:
 	var atk := attacker.get_effective_stat(StatusEffect.StatAxis.STR)
 	var def_ := target.get_effective_stat(StatusEffect.StatAxis.DEF)
-	return apply_damage_variance(atk - def_)
+	return apply_damage_variance(mitigate(atk, def_))

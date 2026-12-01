@@ -15,12 +15,12 @@ func test_damage_effect_is_ability_effect() -> void:
 		"DamageEffect must extend AbilityEffect")
 
 
-func test_physical_compute_is_str_minus_def() -> void:
+func test_physical_compute_is_str_ratio_def() -> void:
 	var e := DamageEffect.new()
 	e.kind = DamageEffect.Kind.PHYSICAL
 	var user := _stats(45, 0)          # STR 45
 	var target := _stats(0, 30)        # DEF 30
-	assert_eq(e.compute(user, target), 15, "physical base = STR - DEF = 45 - 30")
+	assert_eq(e.compute(user, target), 26, "physical base = round(45 * 40 / (40 + 30))")
 
 
 func test_piercing_compute_is_str_only() -> void:
@@ -31,21 +31,21 @@ func test_piercing_compute_is_str_only() -> void:
 	assert_eq(e.compute(user, target), 45, "piercing base = STR, ignores DEF")
 
 
-func test_psychic_compute_is_psy_minus_res() -> void:
+func test_psychic_compute_is_psy_ratio_res() -> void:
 	var e := DamageEffect.new()
 	e.kind = DamageEffect.Kind.PSYCHIC
 	var user := _stats(0, 0, 50, 0)    # PSY 50
 	var target := _stats(0, 0, 0, 10)  # RES 10
-	assert_eq(e.compute(user, target), 40, "psychic base = PSY - RES = 50 - 10")
+	assert_eq(e.compute(user, target), 40, "psychic base = round(50 * 40 / (40 + 10))")
 
 
-func test_psychic_compute_can_be_negative() -> void:
+func test_psychic_compute_never_goes_negative() -> void:
 	var e := DamageEffect.new()
 	e.kind = DamageEffect.Kind.PSYCHIC
 	var user := _stats(0, 0, 5, 0)     # PSY 5
 	var target := _stats(0, 0, 0, 100) # RES 100
-	assert_eq(e.compute(user, target), -95,
-		"compute returns raw base (un-clamped); variance clamps to 1 later")
+	assert_eq(e.compute(user, target), 1,
+		"round(5 * 40 / 140): high RES shrinks damage but never below zero")
 
 
 func test_variance_within_plus_minus_10_percent() -> void:
@@ -95,8 +95,8 @@ func test_damage_power_defaults_to_one_and_is_identity() -> void:
 	var user := _stats(45, 0)
 	var target := _stats(0, 30)
 	assert_almost_eq(e.power, 1.0, 0.0001, "ordinary attacks carry no multiplier")
-	assert_eq(e.compute(user, target), 15,
-		"default power leaves STR 45 - DEF 30 bit-identical")
+	assert_eq(e.compute(user, target), 26,
+		"default power leaves round(45 * 40 / 70) bit-identical")
 
 
 func test_damage_power_multiplies_base_before_pressure() -> void:
@@ -105,7 +105,7 @@ func test_damage_power_multiplies_base_before_pressure() -> void:
 	e.power = 1.5
 	var user := _stats(45, 0)
 	var target := _stats(0, 30)
-	assert_eq(e.compute(user, target), 23, "base 15 x1.5 = 22.5 rounds to 23")
+	assert_eq(e.compute(user, target), 39, "base 26 x1.5 = 39")
 	e.kind = DamageEffect.Kind.PIERCING
 	e.pressure_scaling = 0.5
 	target.add_pressure(1)
@@ -120,8 +120,8 @@ func test_heavy_blow_out_damages_work_the_body() -> void:
 	var heavy := reid.abilities[2].effects[0] as DamageEffect
 	assert_almost_eq(work.power, 1.0, 0.0001, "Work the Body has no multiplier")
 	assert_almost_eq(heavy.power, 1.5, 0.0001, "Heavy Blow pays for a 1.5x multiplier")
-	assert_eq(work.compute(reid, target), 30, "STR 45 - Shade DEF 15")
-	assert_eq(heavy.compute(reid, target), 45, "30 x1.5")
+	assert_eq(work.compute(reid, target), 33, "round(STR 45 * 40 / (40 + Shade DEF 15))")
+	assert_eq(heavy.compute(reid, target), 50, "33 x1.5 = 49.5 rounds to 50")
 	assert_gt(heavy.compute(reid, target), work.compute(reid, target),
 		"Heavy Blow's extra 12 HP must buy extra damage")
 
@@ -248,6 +248,6 @@ func test_physical_pressure_scaling_compounds_with_defence_reduction() -> void:
 	target.add_pressure(Combatant.MAX_PRESSURE_STACKS)
 	assert_eq(target.get_effective_stat(StatusEffect.StatAxis.DEF), 0,
 		"5 stacks must erase the target's 50 DEF")
-	# Base is 100 - 0 after DEF erosion; the amplifier then caps at +100%.
+	# Base is the full 100 STR after DEF erosion; the amplifier then caps at +100%.
 	assert_eq(e.compute(user, target), 200,
 		"reduced DEF and the capped amplifier apply in the same hit")
