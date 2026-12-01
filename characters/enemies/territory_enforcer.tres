@@ -6,6 +6,7 @@
 
 [sub_resource type="Resource" id="ai_enforcer"]
 script = ExtResource("2_enforcer_ai")
+power = 1.5
 
 [sub_resource type="Resource" id="summon_backup"]
 script = ExtResource("3_summon")

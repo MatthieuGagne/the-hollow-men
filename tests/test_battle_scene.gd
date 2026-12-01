@@ -1043,49 +1043,50 @@ func _make_security_captain_scene() -> BattleScene:
 	return s
 
 
-func test_security_captain_authorised_force_applies_def_debuff() -> void:
+func test_security_captain_attacks_on_its_first_turn() -> void:
 	var s := _make_security_captain_scene()
 	var captain: Combatant = s.enemies[0]
 	var reid: Combatant = s.party[0]
-	var def_before := reid.get_effective_stat(StatusEffect.StatAxis.DEF)
-	s._resolve_enemy_action(captain)
-	assert_lt(reid.get_effective_stat(StatusEffect.StatAxis.DEF), def_before,
-		"Authorised Force must apply DEF debuff to a party member on first action")
-
-
-func test_security_captain_uses_override_on_subsequent_turns() -> void:
-	var s := _make_security_captain_scene()
-	var captain: Combatant = s.enemies[0]
-	var reid: Combatant = s.party[0]
-	s._resolve_enemy_action(captain)
 	var hp_before := reid.current_hp
-	s._resolve_enemy_action(captain)
-	assert_lt(reid.current_hp, hp_before,
-		"Security Captain must deal damage (Override) on turn 2+")
+	var result: Dictionary = s._resolve_enemy_action(captain)
+	assert_eq(result.get("action"), "attack", "no setup turn: the Captain opens with Override")
+	assert_lt(reid.current_hp, hp_before)
+	assert_eq(reid.active_effects.size(), 0, "Authorised Force is gone (#199)")
 
 
-func test_security_captain_authorised_force_not_reapplied() -> void:
-	var s := _make_security_captain_scene()
-	var captain: Combatant = s.enemies[0]
-	var reid: Combatant = s.party[0]
-	s._resolve_enemy_action(captain)
-	var effects_after_first := reid.active_effects.size()
-	s._resolve_enemy_action(captain)
-	assert_eq(reid.active_effects.size(), effects_after_first,
-		"Authorised Force must not reapply on second or later actions")
+func test_security_captain_override_ignores_defense() -> void:
+	# STR 38 x2.0, DEF ignored: round(76) -> floor(76 * [0.9, 1.1]) = [68, 83]
+	var captain: Combatant = Combatant.from_definition(load("res://characters/enemies/security_captain.tres"))
+	for def_ in [0, 40, 200]:
+		var d := CombatantDefinition.new()
+		d.def_stat = def_
+		var target := Combatant.from_definition(d)
+		for _i in range(50):
+			var dmg: int = captain.ai.attack_damage(captain, target)
+			assert_between(dmg, 68, 83, "Override must ignore DEF %d" % def_)
 
 
-func test_authorised_force_debuff_expires_after_2_turns() -> void:
-	var s := _make_security_captain_scene()
-	var captain: Combatant = s.enemies[0]
-	var reid: Combatant = s.party[0]
-	s._resolve_enemy_action(captain)
-	assert_lt(reid.get_effective_stat(StatusEffect.StatAxis.DEF), reid.def_stat,
-		"DEF must be debuffed after Authorised Force")
-	reid.tick_effects()
-	reid.tick_effects()
-	assert_eq(reid.get_effective_stat(StatusEffect.StatAxis.DEF), reid.def_stat,
-		"DEF must return to base after 2 tick_effects calls")
+func test_territory_enforcer_attack_respects_defense() -> void:
+	# STR 35 x1.5 through the ratio formula: DEF 0 -> 53 -> [47, 58];
+	# DEF 40 -> round(17.5)=18 x1.5 = 27 -> [24, 29]
+	var enforcer: Combatant = Combatant.from_definition(load("res://characters/enemies/territory_enforcer.tres"))
+	var soft_def := CombatantDefinition.new()
+	var hard_def := CombatantDefinition.new()
+	soft_def.def_stat = 0
+	hard_def.def_stat = 40
+	var soft := Combatant.from_definition(soft_def)
+	var hard := Combatant.from_definition(hard_def)
+	for _i in range(50):
+		assert_between(enforcer.ai.attack_damage(enforcer, soft), 47, 58)
+		assert_between(enforcer.ai.attack_damage(enforcer, hard), 24, 29)
+
+
+func test_base_enemy_ai_matches_calculate_damage() -> void:
+	var shade: Combatant = Combatant.from_definition(load("res://characters/enemies/shade.tres"))
+	var reid: Combatant = Combatant.from_definition(load("res://characters/reid.tres"))
+	assert_eq(shade.ai.base_damage(shade.get_effective_stat(StatusEffect.StatAxis.STR),
+		reid.get_effective_stat(StatusEffect.StatAxis.DEF)),
+		Combatant.mitigate(45, 30), "default power 1.0, no piercing = plain mitigation")
 
 
 func test_spawn_enemies_defaults_to_one_shade_when_params_empty() -> void:

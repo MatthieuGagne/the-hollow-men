@@ -170,22 +170,6 @@ func test_enemy_turn_reports_true_pre_hit_hp_on_killing_blow() -> void:
 
 # --- Non-attack enemy turns must still be logged ---
 
-func test_security_captain_setup_turn_emits_an_entry_with_its_label() -> void:
-	_scene = _enemy_scene("res://characters/enemies/security_captain.tres", 1)
-	var captain: Combatant = _scene.enemies[0]
-	var reid: Combatant = _scene.party[0]
-	_scene._begin_enemy_turn(captain)
-	await wait_frames(2)
-	assert_signal_emit_count(_scene, "action_resolved", 1)
-	var entry := _last_entry()
-	assert_eq(entry["actor"], captain.character_name)
-	assert_eq(entry["action"], "Authorised Force")
-	assert_eq(entry["targets"].size(), 1, "the debuff has a target")
-	assert_eq(entry["targets"][0]["hp_before"], entry["targets"][0]["hp_after"],
-		"a DEF debuff does not change HP")
-	assert_eq(entry["targets"][0]["hp_after"], reid.current_hp)
-
-
 func test_enforcer_summon_turn_emits_an_entry_with_no_target() -> void:
 	# Party of 2 outnumbers the lone Enforcer -> it summons instead of attacking.
 	_scene = _enemy_scene("res://characters/enemies/territory_enforcer.tres", 2)

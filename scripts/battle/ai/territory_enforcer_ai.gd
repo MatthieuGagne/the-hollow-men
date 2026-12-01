@@ -17,5 +17,4 @@ func resolve_action(combatant: Combatant, party: Array[Combatant], enemies: Arra
 	if living_party.is_empty():
 		return {}
 	var target: Combatant = living_party[randi() % living_party.size()]
-	var damage := maxi(1, floori(combatant.get_effective_stat(StatusEffect.StatAxis.STR) * 1.5 * randf_range(0.9, 1.1)))
-	return EnemyAI.attack_result(target, damage)
+	return EnemyAI.attack_result(target, attack_damage(combatant, target))

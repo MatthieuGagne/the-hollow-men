@@ -34,5 +34,4 @@ func resolve_action(combatant: Combatant, party: Array[Combatant], enemies: Arra
 	if living_party.is_empty():
 		return {}
 	var target: Combatant = living_party[randi() % living_party.size()]
-	var damage := Combatant.calculate_damage(combatant, target)
-	return EnemyAI.attack_result(target, damage)
+	return EnemyAI.attack_result(target, attack_damage(combatant, target))
