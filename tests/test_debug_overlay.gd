@@ -1,7 +1,35 @@
 extends BaseRoomTest
 
 
-const _SAVE_SLOT_PATH: String = "user://hollow_men_save_0.tres"
+const SCRATCH_DIR: String = "user://test_saves_debug_overlay/"
+const _SAVE_SLOT_PATH: String = SCRATCH_DIR + "hollow_men_save_0.tres"
+
+
+func before_all() -> void:
+	# F5 writes slot 0; never aim that at the developer's real save.
+	SaveManager.set_save_dir(SCRATCH_DIR)
+	DirAccess.make_dir_recursive_absolute(SCRATCH_DIR)
+
+
+func after_all() -> void:
+	_clear_scratch_dir()
+	DirAccess.remove_absolute(SCRATCH_DIR)
+	SaveManager.reset_save_dir()
+
+
+func _clear_scratch_dir() -> void:
+	var dir := DirAccess.open(SCRATCH_DIR)
+	if dir == null:
+		return
+	dir.include_navigational = false
+	dir.include_hidden = false
+	dir.list_dir_begin()
+	var entry: String = dir.get_next()
+	while entry != "":
+		if not dir.current_is_dir():
+			dir.remove(entry)
+		entry = dir.get_next()
+	dir.list_dir_end()
 
 
 func after_each() -> void:
