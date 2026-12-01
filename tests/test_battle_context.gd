@@ -73,3 +73,10 @@ func test_configure_resets_log_battle_so_a_story_fight_never_inherits_it() -> vo
 	BattleContext.configure("shade", "alley", "res://a.tscn", "spawn")
 	assert_false(BattleContext.log_battle)
 	assert_eq(BattleContext.scenario_id, "")
+
+
+func test_configure_defaults_start_reset_to_ephemeral() -> void:
+	BattleContext.configure("shade", "", "", "", false, "", BattleContext.StartReset.FULL)
+	BattleContext.configure("shade")
+	assert_eq(BattleContext.start_reset, BattleContext.StartReset.EPHEMERAL,
+		"a fresh configure() must not inherit the previous battle's reset mode")

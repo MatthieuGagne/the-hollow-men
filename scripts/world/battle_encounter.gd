@@ -7,6 +7,8 @@ const DEFAULT_ENEMIES := "shade"
 ## Comma-separated enemy ids for this encounter. Empty falls back to a
 ## single Shade — set explicitly here, never via BattleScene's read-side default.
 @export var enemies: String = ""
+## How the party is reset when this battle starts (see BattleContext.StartReset).
+@export var start_reset: BattleContext.StartReset = BattleContext.StartReset.EPHEMERAL
 
 
 func _ready() -> void:
@@ -38,5 +40,6 @@ func _on_body_entered(_body: Node2D) -> void:
     var scene := get_tree().current_scene
     if scene != null:
         return_scene = scene.scene_file_path
-    BattleContext.configure(_resolve_enemies(enemies), _get_background_id(), return_scene, "")
+    BattleContext.configure(_resolve_enemies(enemies), _get_background_id(), return_scene, "",
+            false, "", start_reset)
     SceneManager.change_scene(BATTLE_SCENE)

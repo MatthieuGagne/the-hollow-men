@@ -60,7 +60,7 @@ func _on_log_window_closed() -> void:
 static func prepare_launch(scenario: ArenaScenario, force_reset: bool = false) -> void:
 	PartyManager.load_roster(scenario.party, scenario.reset_on_launch or force_reset)
 	BattleContext.configure(scenario.enemies, scenario.background_id,
-		ARENA_SCENE, ARENA_SPAWN, true, scenario.id)
+		ARENA_SCENE, ARENA_SPAWN, true, scenario.id, BattleContext.StartReset.EPHEMERAL)
 
 
 func launch(scenario: ArenaScenario) -> void:
