@@ -134,3 +134,21 @@ func test_debug_arena_action_exists() -> void:
 
 func test_arena_scene_path_points_at_an_existing_scene() -> void:
 	assert_true(ResourceLoader.exists(DebugOverlay.ARENA_SCENE))
+
+
+func test_debug_save_refuses_inside_the_arena() -> void:
+	_remove_save_slot()
+	watch_signals(SaveManager)
+	var arena: Node = load(DebugOverlay.ARENA_SCENE).instantiate()
+	var previous_scene: Node = get_tree().current_scene
+	get_tree().root.add_child(arena)
+	get_tree().current_scene = arena
+	assert_eq(arena.scene_file_path, DebugOverlay.ARENA_SCENE,
+		"precondition: the save guard keys off the current scene path")
+	DebugOverlay._debug_save()
+	get_tree().current_scene = previous_scene
+	arena.free()
+	assert_signal_not_emitted(SaveManager, "game_saved",
+		"F5 in the arena must never write a save slot")
+	assert_false(FileAccess.file_exists(_SAVE_SLOT_PATH),
+		"scenario roster/progression must not overwrite the developer's slot 0")

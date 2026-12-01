@@ -49,6 +49,9 @@ func _toggle() -> void:
 
 func _debug_save() -> void:
 	var scene := _current_scene_path()
+	if scene == ARENA_SCENE:
+		print("[debug] save refused: the arena is a dev harness, not a playthrough")
+		return
 	var ok := SaveManager.save(SAVE_SLOT)
 	print("[debug] save slot %d: %s (scene=%s)" % [SAVE_SLOT, "OK" if ok else "FAILED", scene])
 

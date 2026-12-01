@@ -8,8 +8,44 @@ const BATTLE := preload("res://scenes/battle/BattleScene.tscn")
 const SELF_BUFFER := "res://tests/fixtures/test_self_buffer.tres"
 const AOE_HEALER := "res://tests/fixtures/test_aoe_healer.tres"
 const AOE_CASTER := "res://tests/fixtures/test_aoe_caster.tres"
+const TEST_LOG_DIR: String = "user://arena_test_action_log/"
 
 var _scene: BattleScene
+
+
+func _clear_dir(path: String) -> void:
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	dir.include_navigational = false
+	dir.include_hidden = false
+	dir.list_dir_begin()
+	var entry: String = dir.get_next()
+	while entry != "":
+		if not dir.current_is_dir():
+			dir.remove(entry)
+		entry = dir.get_next()
+	dir.list_dir_end()
+
+
+func before_all() -> void:
+	# Instantiating a live BattleScene with logging on attaches a recorder that
+	# would flush()/prune() the developer's real logs. Point it at a scratch dir;
+	# teardown clears this constant, never the mutable global.
+	BattleLog.set_log_dir(TEST_LOG_DIR)
+
+
+func after_all() -> void:
+	_clear_dir(TEST_LOG_DIR)
+	DirAccess.remove_absolute(TEST_LOG_DIR)
+	BattleLog.reset_log_dir()
+
+
+func test_suite_never_targets_the_developers_real_log_directory() -> void:
+	# This suite instantiates live BattleScenes with logging on, so an emitted
+	# battle_ended would flush() and prune() whatever BattleLog.log_dir() names.
+	assert_eq(BattleLog.log_dir(), TEST_LOG_DIR,
+		"the recorder must be pointed at this suite's scratch dir, never user://arena/")
 
 
 func before_each() -> void:
