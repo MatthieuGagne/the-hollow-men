@@ -1429,3 +1429,28 @@ func before_all() -> void:
 
 func after_all() -> void:
 	PartyManager.restore_state(_party_state)
+
+
+func _start_battle_with_worn_reid(mode: BattleContext.StartReset) -> Combatant:
+	PartyManager._permanent_members.clear()
+	var reid: Combatant = Combatant.from_definition(load("res://characters/reid.tres"))
+	reid.current_hp = 10
+	reid.atb = 70.0
+	reid.pressure = 2
+	PartyManager._permanent_members.append(reid)
+	BattleContext.configure("", "", "", "", false, "", mode)
+	add_child_autofree(load("res://scenes/battle/BattleScene.tscn").instantiate())
+	return reid
+
+
+func test_battle_start_ephemeral_reset_keeps_hp_and_clears_atb() -> void:
+	var reid := _start_battle_with_worn_reid(BattleContext.StartReset.EPHEMERAL)
+	assert_eq(reid.current_hp, 10, "EPHEMERAL keeps HP attrition")
+	assert_eq(reid.atb, 0.0, "ATB from the last battle must not carry over")
+	assert_eq(reid.pressure, 0)
+
+
+func test_battle_start_full_reset_heals_party() -> void:
+	var reid := _start_battle_with_worn_reid(BattleContext.StartReset.FULL)
+	assert_eq(reid.current_hp, reid.max_hp, "FULL starts the battle at full HP")
+	assert_eq(reid.atb, 0.0)

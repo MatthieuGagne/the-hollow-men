@@ -129,6 +129,18 @@ func reset_runtime_state() -> void:
 	ai_state = {}
 
 
+# Battle-start reset that keeps attrition: HP, PP and the limit gauge carry
+# over, and so do status effects flagged persists_between_battles. Everything
+# that only means something inside one fight goes back to zero.
+func reset_battle_state() -> void:
+	atb = 0.0
+	skip_cooldown = 0.0
+	pressure = 0
+	ai_state = {}
+	active_effects.assign(active_effects.filter(
+		func(e: StatusEffect) -> bool: return e.persists_between_battles))
+
+
 # Set the character's level and full-heal to the new (grown) maxima. Used on
 # level-up (PRD R6) and when rebuilding a combatant from saved progression.
 func set_level(new_level: int) -> void:

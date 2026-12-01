@@ -176,6 +176,11 @@ func _emit_enemy_result(combatant: Combatant, result: Dictionary) -> void:
 func _ready() -> void:
 	_load_background()
 	party = PartyManager.get_active_members()
+	for member: Combatant in party:
+		if BattleContext.start_reset == BattleContext.StartReset.FULL:
+			member.reset_runtime_state()
+		else:
+			member.reset_battle_state()
 	_spawn_enemies()
 	if BattleContext.log_battle:
 		battle_log = BattleLog.new()

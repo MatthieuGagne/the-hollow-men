@@ -908,3 +908,47 @@ func test_pressure_applied_to_a_target_raises_every_attackers_damage() -> void:
 		"an attacker that applied no Pressure still hits harder through DEF")
 	assert_gt(psychic.compute(caster, pressured), psychic.compute(caster, unpressured),
 		"a different attacker hits harder through RES")
+
+
+func _make_effect(effect_name: String, persists: bool) -> StatusEffect:
+	var e := StatusEffect.new()
+	e.effect_name = effect_name
+	e.modifier = 5
+	e.duration = 3
+	e.persists_between_battles = persists
+	return e
+
+
+func test_reset_battle_state_clears_ephemeral_fields_but_keeps_attrition() -> void:
+	var c := _make_combatant(100, 50)
+	c.current_hp = 40
+	c.current_pp = 10
+	c.limit_gauge = 60.0
+	c.atb = 70.0
+	c.skip_cooldown = 2.0
+	c.pressure = 3
+	c.ai_state = {"phase": 2}
+	c.reset_battle_state()
+	assert_eq(c.atb, 0.0)
+	assert_eq(c.skip_cooldown, 0.0)
+	assert_eq(c.pressure, 0)
+	assert_eq(c.ai_state, {})
+	assert_eq(c.current_hp, 40, "HP attrition carries between battles")
+	assert_eq(c.current_pp, 10, "PP attrition carries between battles")
+	assert_eq(c.limit_gauge, 60.0, "limit gauge carries between battles")
+
+
+func test_reset_battle_state_keeps_only_persisting_effects() -> void:
+	var c := _make_combatant()
+	c.apply_effect(_make_effect("Scarred", true))
+	c.apply_effect(_make_effect("Rattled", false))
+	c.reset_battle_state()
+	assert_eq(c.active_effects.size(), 1)
+	assert_eq(c.active_effects[0].effect_name, "Scarred")
+
+
+func test_reset_runtime_state_clears_persisting_effects_too() -> void:
+	var c := _make_combatant()
+	c.apply_effect(_make_effect("Scarred", true))
+	c.reset_runtime_state()
+	assert_eq(c.active_effects.size(), 0)
