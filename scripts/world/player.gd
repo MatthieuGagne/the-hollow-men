@@ -5,7 +5,7 @@ const TILE_SIZE: int = 16
 const MOVE_DURATION: float = 0.1
 
 ## Emitted after the player commits a grid move, with the destination cell.
-## Rooms use this to drive step-based random encounters.
+## Retained for future step-based encounters on real maps; nothing consumes it today.
 signal stepped(cell: Vector2i)
 
 var _moving: bool = false
