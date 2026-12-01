@@ -1,5 +1,8 @@
 extends GutTest
 
+# Restores PartyManager after this file so roster edits can't leak into later files (#203).
+var _party_state: Dictionary = {}
+
 const SWITCH_CASTER := "res://tests/fixtures/test_switch_caster.tres"  # ONE_ENEMY, switchable
 
 func _scene(enemy_ids: Array) -> BattleScene:
@@ -87,3 +90,11 @@ func test_expand_noop_for_non_switchable() -> void:
 	s.execute_action("ability")
 	s.expand_target_to_all()
 	assert_false(s._target_all, "non-switchable ability must not expand to all")
+
+
+func before_all() -> void:
+	_party_state = PartyManager.snapshot_state()
+
+
+func after_all() -> void:
+	PartyManager.restore_state(_party_state)

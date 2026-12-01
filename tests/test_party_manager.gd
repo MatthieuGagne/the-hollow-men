@@ -1,5 +1,8 @@
 extends GutTest
 
+# Restores PartyManager after this file so roster edits can't leak into later files (#203).
+var _party_state: Dictionary = {}
+
 func before_each() -> void:
 	PartyManager._permanent_members.clear()
 	PartyManager._temporary_members.clear()
@@ -251,3 +254,11 @@ func test_load_roster_without_reset_clamps_hp_and_pp_on_a_level_down_carry() -> 
 	assert_eq(reid.level, 3)
 	assert_true(reid.current_hp <= reid.max_hp, "HP must be clamped to the lower level's maximum")
 	assert_true(reid.current_pp <= reid.max_pp, "PP must be clamped to the lower level's maximum")
+
+
+func before_all() -> void:
+	_party_state = PartyManager.snapshot_state()
+
+
+func after_all() -> void:
+	PartyManager.restore_state(_party_state)

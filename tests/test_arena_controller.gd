@@ -1,5 +1,8 @@
 extends GutTest
 
+# Restores PartyManager after this file so roster edits can't leak into later files (#203).
+var _party_state: Dictionary = {}
+
 ## The controller is the launch path: scenario in, PartyManager roster +
 ## BattleContext + scene change out. The scene change itself is not exercised
 ## here (SceneManager fades and swaps the tree); launch_scenario() stops at
@@ -78,3 +81,11 @@ func test_prepare_force_reset_overrides_the_scenarios_carry_over() -> void:
 	var member: Combatant = PartyManager.get_active_members()[0]
 	assert_true(member.is_alive(), "force_reset must rebuild the member")
 	assert_eq(member.current_hp, member.max_hp, "force_reset must restore full HP")
+
+
+func before_all() -> void:
+	_party_state = PartyManager.snapshot_state()
+
+
+func after_all() -> void:
+	PartyManager.restore_state(_party_state)

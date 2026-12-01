@@ -1,6 +1,9 @@
 # tests/test_battle_scene_arena_retry.gd
 extends GutTest
 
+# Restores PartyManager after this file so roster edits can't leak into later files (#203).
+var _party_state: Dictionary = {}
+
 ## #186 AC5: losing an arena fight and choosing Try Again must re-enter the same
 ## scenario with a fresh roster (full HP/PP, no statuses, no Pressure). Story
 ## battles keep the plain reload — rebuilding the story party is issue #160 and
@@ -199,3 +202,11 @@ func test_retry_with_an_unknown_scenario_id_warns_and_falls_back_to_a_plain_relo
 			"an unknown scenario id must fall back to the plain reload")
 	assert_eq(BattleContext.scenario_id, "deleted_scenario",
 		"the fallback must not rewrite the context")
+
+
+func before_all() -> void:
+	_party_state = PartyManager.snapshot_state()
+
+
+func after_all() -> void:
+	PartyManager.restore_state(_party_state)

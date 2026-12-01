@@ -1,5 +1,8 @@
 extends GutTest
 
+# Restores PartyManager after this file so roster edits can't leak into later files (#203).
+var _party_state: Dictionary = {}
+
 var _zone: Area2D
 var _player: CharacterBody2D
 
@@ -349,3 +352,11 @@ func test_next_spawn_point_is_passed_to_scene_manager() -> void:
 	# never swaps the runner scene mid-suite (see test_debug_overlay.gd idiom).
 	for t in get_tree().get_processed_tweens():
 		t.kill()
+
+
+func before_all() -> void:
+	_party_state = PartyManager.snapshot_state()
+
+
+func after_all() -> void:
+	PartyManager.restore_state(_party_state)

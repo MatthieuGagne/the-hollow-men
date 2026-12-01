@@ -1,5 +1,8 @@
 extends GutTest
 
+# Restores PartyManager after this file so roster edits can't leak into later files (#203).
+var _party_state: Dictionary = {}
+
 # --- helpers ---
 
 func _make_status(axis: int, mod: int, dur: int, ename := "demo") -> StatusEffect:
@@ -111,3 +114,11 @@ func test_status_ability_spends_pp() -> void:
 	await wait_for_signal(s.player_turn_ended, 2.0)
 	assert_lt(caster.current_pp, pp_before,
 		"status ability must still spend PP exactly once via _resolve_ability")
+
+
+func before_all() -> void:
+	_party_state = PartyManager.snapshot_state()
+
+
+func after_all() -> void:
+	PartyManager.restore_state(_party_state)

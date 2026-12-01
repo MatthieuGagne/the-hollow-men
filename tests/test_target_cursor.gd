@@ -1,5 +1,8 @@
 extends GutTest
 
+# Restores PartyManager after this file so roster edits can't leak into later files (#203).
+var _party_state: Dictionary = {}
+
 # The targeting cursor is a finger rendered on the target sprite (FF-style),
 # tracked in BattleScene._target_cursors — not the HUD name list.
 func _scene(enemy_ids := ["shade", "shade"]) -> BattleScene:
@@ -57,3 +60,11 @@ func test_party_group_target_places_finger_per_living_ally() -> void:
 			living += 1
 	assert_eq(s._target_cursors.size(), living,
 		"party group targeting shows a finger on every living ally")
+
+
+func before_all() -> void:
+	_party_state = PartyManager.snapshot_state()
+
+
+func after_all() -> void:
+	PartyManager.restore_state(_party_state)

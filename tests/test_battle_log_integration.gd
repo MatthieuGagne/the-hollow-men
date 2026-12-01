@@ -1,5 +1,8 @@
 extends GutTest
 
+# Restores PartyManager after this file so roster edits can't leak into later files (#203).
+var _party_state: Dictionary = {}
+
 ## The whole recording path end-to-end: an arena-flagged battle writes exactly
 ## one file containing the header, one line per resolved action, and the footer;
 ## a story battle writes nothing; retention prunes to MAX_LOGS.
@@ -35,6 +38,7 @@ func _clear_dir(path: String) -> void:
 
 
 func before_all() -> void:
+	_party_state = PartyManager.snapshot_state()
 	BattleLog.set_log_dir(TEST_DIR)
 
 
@@ -49,6 +53,7 @@ func after_all() -> void:
 	BattleLog.reset_log_dir()
 	PartyManager.reset_to_new_game()
 	BattleContext.configure()
+	PartyManager.restore_state(_party_state)
 
 
 func test_arena_battle_writes_one_log_with_header_and_footer() -> void:
