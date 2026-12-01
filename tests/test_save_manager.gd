@@ -1,5 +1,8 @@
 extends BaseRoomTest
 
+# Restores PartyManager after this file so roster edits can't leak into later files (#203).
+var _party_state: Dictionary = {}
+
 const SLOT: int = 0
 ## This suite writes, reads, and deletes slot 0; never point GUT at the
 ## developer's real save. Teardown clears this constant, never the mutable global.
@@ -7,11 +10,13 @@ const SCRATCH_DIR: String = "user://test_saves_save_manager/"
 
 
 func before_all() -> void:
+	_party_state = PartyManager.snapshot_state()
 	SaveManager.set_save_dir(SCRATCH_DIR)
 	DirAccess.make_dir_recursive_absolute(SCRATCH_DIR)
 
 
 func after_all() -> void:
+	PartyManager.restore_state(_party_state)
 	_clear_scratch_dir()
 	DirAccess.remove_absolute(SCRATCH_DIR)
 	SaveManager.reset_save_dir()

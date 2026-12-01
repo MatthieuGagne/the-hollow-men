@@ -23,7 +23,7 @@ SceneManager (`scripts/autoload/scene_manager.gd`) is the scene-transition autol
 - Worktrees live at `.worktrees/<branch>` (gitignored), created with `git worktree add .worktrees/<branch> -b feat/issue-<N>-<description>` from the repo root.
 - **After creating a new worktree**, run `make worktree-init` (inside it) before launching the game — this copies gitignored build artifacts (e.g. `placeholder.png`) from the main repo and runs a full headless reimport. Without it, the map renders empty.
 - TDD for all GDScript logic: write failing GUT test first
-- Run GUT: `$godot = & ./scripts/godot_path.ps1; & $godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/`
+- Run GUT: `make test` — the gate. Fails on a non-zero GUT exit, any `SCRIPT ERROR` / `Parse Error` / `ERROR:` line, or a script count that doesn't match `tests/test_*.gd` (a parse error silently skips a file). Full log lands in `.godot/gut_last_run.log`.
 - **Never invoke `godot_console` directly** — launching it via its install symlink dies with `.NET: Assemblies not found` + signal 11. Always resolve the real Godot path via `scripts/godot_path.ps1` first.
 - PR-only integration — never merge locally to master
 - Dev combat harness: `scenes/world/Arena.tscn`, reachable in-game with **F11**; fights are authored as `.tres` in `arena/scenarios/`

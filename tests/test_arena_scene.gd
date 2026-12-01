@@ -1,6 +1,9 @@
 # tests/test_arena_scene.gd
 extends GutTest
 
+# Restores PartyManager after this file so roster edits can't leak into later files (#203).
+var _party_state: Dictionary = {}
+
 ## The arena is a real, reachable scene (#186). This guards the wiring that the
 ## map/terminal tests cannot see: the room root resolves its world layer, the
 ## default spawn satisfies BaseRoom's assertion, and both terminals are on
@@ -31,12 +34,14 @@ func _clear_dir(path: String) -> void:
 
 
 func before_all() -> void:
+	_party_state = PartyManager.snapshot_state()
 	# Opening the log viewer reads BattleLog; keep it off the developer's real
 	# directory. Teardown clears this constant, never the mutable global.
 	BattleLog.set_log_dir(TEST_LOG_DIR)
 
 
 func after_all() -> void:
+	PartyManager.restore_state(_party_state)
 	_clear_dir(TEST_LOG_DIR)
 	BattleLog.reset_log_dir()
 

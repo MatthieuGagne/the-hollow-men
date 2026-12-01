@@ -1,5 +1,8 @@
 extends GutTest
 
+# Restores PartyManager after this file so roster edits can't leak into later files (#203).
+var _party_state: Dictionary = {}
+
 var _scene: Node2D
 
 
@@ -1418,3 +1421,11 @@ func test_pause_during_input_freezes_all_gauges() -> void:
 	s._process(0.5)
 	assert_almost_eq(iris.atb, 0.0, 0.0001, "party gauge frozen when paused")
 	assert_almost_eq(enemy.atb, 0.0, 0.0001, "enemy gauge frozen when paused")
+
+
+func before_all() -> void:
+	_party_state = PartyManager.snapshot_state()
+
+
+func after_all() -> void:
+	PartyManager.restore_state(_party_state)

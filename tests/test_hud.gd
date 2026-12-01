@@ -1,5 +1,8 @@
 extends GutTest
 
+# Restores PartyManager after this file so roster edits can't leak into later files (#203).
+var _party_state: Dictionary = {}
+
 var _scene: Node2D
 var _hud: Control
 
@@ -102,3 +105,11 @@ func test_enemy_panel_reads_pressure_live_on_each_update() -> void:
 	enemy.consume_pressure()
 	_hud._update_enemy_panel(panel, enemy)
 	assert_false(label.text.contains("PRESSURE"), "Cleared stacks drop the line on the next update")
+
+
+func before_all() -> void:
+	_party_state = PartyManager.snapshot_state()
+
+
+func after_all() -> void:
+	PartyManager.restore_state(_party_state)

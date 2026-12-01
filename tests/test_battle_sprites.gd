@@ -1,6 +1,9 @@
 # tests/test_battle_sprites.gd
 extends GutTest
 
+# Restores PartyManager after this file so roster edits can't leak into later files (#203).
+var _party_state: Dictionary = {}
+
 var _scene: BattleScene
 
 func before_each() -> void:
@@ -31,3 +34,11 @@ func test_karim_and_margot_have_no_color_modulate() -> void:
 			"slot %d modulate.g should be 1.0" % i)
 		assert_almost_eq(sprite.modulate.b, 1.0, 0.01,
 			"slot %d modulate.b should be 1.0" % i)
+
+
+func before_all() -> void:
+	_party_state = PartyManager.snapshot_state()
+
+
+func after_all() -> void:
+	PartyManager.restore_state(_party_state)

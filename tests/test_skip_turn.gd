@@ -1,5 +1,8 @@
 extends GutTest
 
+# Restores PartyManager after this file so roster edits can't leak into later files (#203).
+var _party_state: Dictionary = {}
+
 var _scene: Node2D
 var _hud: Control
 
@@ -62,3 +65,11 @@ func test_only_active_combatant_cursor_visible() -> void:
 	var iris_panel: Control = _hud._panels[1]
 	assert_eq(reid_panel.get_node("CursorLabel").modulate.a, 0.0, "Reid cursor must be transparent")
 	assert_eq(iris_panel.get_node("CursorLabel").modulate.a, 1.0, "Iris cursor must be opaque")
+
+
+func before_all() -> void:
+	_party_state = PartyManager.snapshot_state()
+
+
+func after_all() -> void:
+	PartyManager.restore_state(_party_state)

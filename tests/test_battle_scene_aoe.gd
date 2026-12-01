@@ -1,5 +1,8 @@
 extends GutTest
 
+# Restores PartyManager after this file so roster edits can't leak into later files (#203).
+var _party_state: Dictionary = {}
+
 const AOE_CASTER := "res://tests/fixtures/test_aoe_caster.tres"   # ALL_ENEMIES damage
 const AOE_HEALER := "res://tests/fixtures/test_aoe_healer.tres"   # ALL_ALLIES heal
 
@@ -68,3 +71,11 @@ func test_all_allies_sets_target_all_on_targeting() -> void:
 	assert_true(s._target_all,
 		"a fixed ALL_ALLIES ability must enter group targeting (_target_all)")
 	assert_eq(s._state, s.BattleState.SELECTING_ALLY)
+
+
+func before_all() -> void:
+	_party_state = PartyManager.snapshot_state()
+
+
+func after_all() -> void:
+	PartyManager.restore_state(_party_state)

@@ -1,5 +1,8 @@
 extends GutTest
 
+# Restores PartyManager after this file so roster edits can't leak into later files (#203).
+var _party_state: Dictionary = {}
+
 ## BattleScene must announce every resolved action exactly once, from all six
 ## resolution sites, with HP before/after per target. This is what the arena log
 ## is built from; a missing site is a silently incomplete log.
@@ -29,6 +32,7 @@ func _clear_dir(path: String) -> void:
 
 
 func before_all() -> void:
+	_party_state = PartyManager.snapshot_state()
 	# Instantiating a live BattleScene with logging on attaches a recorder that
 	# would flush()/prune() the developer's real logs. Point it at a scratch dir;
 	# teardown clears this constant, never the mutable global.
@@ -36,6 +40,7 @@ func before_all() -> void:
 
 
 func after_all() -> void:
+	PartyManager.restore_state(_party_state)
 	_clear_dir(TEST_LOG_DIR)
 	DirAccess.remove_absolute(TEST_LOG_DIR)
 	BattleLog.reset_log_dir()

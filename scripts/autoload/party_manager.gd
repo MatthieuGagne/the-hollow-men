@@ -150,6 +150,23 @@ func restore_progression(data: Dictionary) -> void:
 		_progression[id] = {"level": data[id]["level"], "xp": data[id]["xp"]}
 
 
+# Test support: capture the whole party (members by reference, progression by
+# value) so a test file can put PartyManager back exactly as it found it — even
+# when the roster holds fixture combatants that GameData cannot rebuild by id.
+func snapshot_state() -> Dictionary:
+	return {
+		"permanent": _permanent_members.duplicate(),
+		"temporary": _temporary_members.duplicate(),
+		"progression": _progression.duplicate(true),
+	}
+
+
+func restore_state(state: Dictionary) -> void:
+	_permanent_members.assign(state["permanent"])
+	_temporary_members.assign(state["temporary"])
+	_progression = state["progression"].duplicate(true)
+
+
 func snapshot_roster() -> Array[String]:
 	var ids: Array[String] = []
 	for m: Combatant in _permanent_members:

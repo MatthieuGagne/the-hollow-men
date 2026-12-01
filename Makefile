@@ -4,9 +4,13 @@
 SHELL := pwsh.exe
 .SHELLFLAGS := -NoProfile -Command
 
-.PHONY: assets copy-art sync-tsx import worktree-init
+.PHONY: assets copy-art sync-tsx import worktree-init test
 
 assets: copy-art sync-tsx import
+
+# Run the GUT suite; non-zero on failures, script/parse errors, or skipped files.
+test:
+	pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/run_tests.ps1
 
 # Copy source PNGs (recursively, preserving subfolders) into the gitignored
 # assets/ build dirs. Replaces the former rsync calls.
