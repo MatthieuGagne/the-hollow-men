@@ -1,0 +1,25 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/battle_log_window.gd" id="1_window"]
+
+[node name="BattleLogWindow" type="Window"]
+title = "Arena battle logs"
+initial_position = 1
+size = Vector2i(900, 600)
+visible = false
+force_native = true
+script = ExtResource("1_window")
+
+[node name="Split" type="HSplitContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+split_offset = 280
+
+[node name="FileList" type="ItemList" parent="Split"]
+custom_minimum_size = Vector2(240, 0)
+
+[node name="Body" type="TextEdit" parent="Split"]
+editable = false
+wrap_mode = 0
+size_flags_horizontal = 3

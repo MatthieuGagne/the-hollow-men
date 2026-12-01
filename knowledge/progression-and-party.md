@@ -31,4 +31,4 @@ tags: [progression, party, xp, godot, gdscript, autoload]
 - [[combatants-and-definitions]] — growth fields consumed by `grown_stat`, `set_level`
 - [[battle-scene-state-machine]] — victory XP award calls `award_xp`
 - [[save-system]] — roster/progression persistence, runtime snapshot
-- [[battle-context-and-world-triggers]] — BossTrigger's `add_member_at_level("iris", ...)`
+- [[battle-context-and-world-triggers]] — arena `load_roster` roster install

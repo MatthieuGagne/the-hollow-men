@@ -11,10 +11,15 @@ signal player_turn_ended()
 signal party_target_changed(combatant: Combatant)
 signal party_group_target_changed(active: bool)
 signal pause_toggled(paused: bool)
+## One resolved action: {time: float, actor: String, action: String,
+## targets: Array[Dictionary{name, hp_before, hp_after, hp_max}]}.
+## Emitted from every resolution site; BattleLog is the only consumer today.
+signal action_resolved(entry: Dictionary)
 
 enum BattleState { TICKING, AWAITING_INPUT, ANIMATING, ENDED, SELECTING_ALLY, SELECTING_ENEMY, PAUSED }
 
 const SPRITE_FRAME_HEIGHT: int = 24
+const ATTACK_ACTION_NAME: String = "Attack"
 const SPRITE_GAP_PX: int       = 1
 
 const SLOT_POSITIONS: Array[int] = [
@@ -75,6 +80,11 @@ var _target_cursors: Array[Sprite2D] = []
 var _cursor_layer: Node2D
 var _hand_texture: ImageTexture
 var _pre_pause_state: BattleState = BattleState.TICKING
+## Seconds of non-ENDED, non-PAUSED battle time; the log's monotonic clock.
+var _elapsed: float = 0.0
+## Set in _ready() only when BattleContext.log_battle. Public so tests can assert
+## story battles do not record.
+var battle_log: BattleLog = null
 
 @onready var _action_menu: ActionMenu = $UI/HUD/ActionMenu
 @onready var _enemy_window: Panel = $UI/HUD/EnemyWindow
@@ -120,16 +130,64 @@ static func build_victory_text(total_xp: int, leveled: Array) -> String:
 	return "\n".join(lines)
 
 
+# Snapshot one recipient for the action log. `hp_before` must be captured BEFORE
+# the effect is applied; everything else is read at call time.
+static func log_target(c: Combatant, hp_before: int) -> Dictionary:
+	return {"name": c.character_name, "hp_before": hp_before,
+		"hp_after": c.current_hp, "hp_max": c.max_hp}
+
+
+static func _names(combatants: Array[Combatant]) -> PackedStringArray:
+	var out: PackedStringArray = []
+	for c: Combatant in combatants:
+		out.append(c.character_name)
+	return out
+
+
+func _emit_action(actor: Combatant, action: String, targets: Array) -> void:
+	if actor == null:
+		return
+	action_resolved.emit({"time": _elapsed, "actor": actor.character_name,
+		"action": action, "targets": targets})
+
+
+# Log one enemy resolution. Attacks carry the true pre-hit HP captured inside
+# EnemyAI.attack_result; non-attack turns (buff/debuff/summon) carry a label and
+# optionally a target, and render as "(no target)" when they have none. An empty
+# result means the AI declined to act and is not logged.
+func _emit_enemy_result(combatant: Combatant, result: Dictionary) -> void:
+	if result.is_empty():
+		return
+	if result.get("action") == "attack":
+		var hit: Combatant = result["target"]
+		_emit_action(combatant, ATTACK_ACTION_NAME,
+			[log_target(hit, int(result["hp_before"]))])
+		return
+	var targets: Array = []
+	if result.has("target"):
+		var target: Combatant = result["target"]
+		targets.append(log_target(target, target.current_hp))
+	_emit_action(combatant, str(result.get("label", result.get("action", ""))), targets)
+
+
 func _ready() -> void:
 	_load_background()
 	party = PartyManager.get_active_members()
 	_spawn_enemies()
+	if BattleContext.log_battle:
+		battle_log = BattleLog.new()
+		battle_log.begin(BattleContext.scenario_id, _names(party), _names(enemies))
+		action_resolved.connect(battle_log.record)
+		battle_ended.connect(func(victory: bool) -> void:
+			var path: String = battle_log.flush(victory, _elapsed)
+			if path != "":
+				print("[arena] battle log: %s" % path))
 	_setup_sprites()
 	$UI/HUD.setup(party, enemies, self)
 	_action_menu.action_selected.connect(execute_action)
 	pause_toggled.connect(_action_menu._on_pause_toggled)
 	battle_ended.connect(_on_battle_ended)
-	_defeat_menu.retry_requested.connect(func(): SceneManager.change_scene(BATTLE_SCENE))
+	_defeat_menu.retry_requested.connect(_on_retry_requested)
 	_defeat_menu.quit_requested.connect(func(): get_tree().quit())
 	combatant_updated.connect(_on_combatant_updated)
 	# Targeting cursor renders as a finger on the target sprite (not the HUD list).
@@ -184,6 +242,8 @@ func add_enemy(combatant: Combatant) -> void:
 
 
 func _process(delta: float) -> void:
+	if _state != BattleState.ENDED and _state != BattleState.PAUSED:
+		_elapsed += delta
 	_tick_skip_cooldowns(delta)
 	if _state == BattleState.PAUSED:
 		return
@@ -303,6 +363,7 @@ func _begin_enemy_turn(combatant: Combatant) -> void:
 		combatant_updated.emit(target)
 		var idx: int = party.find(target)
 		_spawn_damage_number(damage, $PartyContainer.get_child(idx))
+	_emit_enemy_result(combatant, result)
 	await get_tree().create_timer(0.3).timeout
 	_end_turn()
 	_check_win_loss()
@@ -316,6 +377,7 @@ func _enemy_attack_without_interrupting(combatant: Combatant) -> void:
 		combatant_updated.emit(target)
 		var idx: int = party.find(target)
 		_spawn_damage_number(damage, $PartyContainer.get_child(idx))
+	_emit_enemy_result(combatant, result)
 	combatant.tick_effects()
 	combatant.consume_atb()
 
@@ -420,9 +482,11 @@ func _cast_self() -> void:
 	if not _active.pay_cost(_selected_ability):
 		_return_to_action_menu()
 		return
+	var hp_before: int = _active.current_hp
 	_apply_nondamage_effects_to(_active)
 	combatant_updated.emit(_active)
 	_spawn_ability_cost_numbers(party.find(_active))
+	_emit_action(_active, _selected_ability.ability_name, [log_target(_active, hp_before)])
 	_end_turn()
 	_check_win_loss()
 
@@ -445,10 +509,12 @@ func _perform_ability_on(recipients: Array[Combatant]) -> void:
 
 	# Pre-await damage map keeps results stable across the animation (dead-safe).
 	var dmg: Dictionary = {}
+	var before: Dictionary = {}
 	var any_damage: bool = false
 	for r: Combatant in recipients:
 		var d: int = _compute_damage_for(r)
 		dmg[r] = d
+		before[r] = r.current_hp
 		if d > 0:
 			any_damage = true
 
@@ -487,6 +553,13 @@ func _perform_ability_on(recipients: Array[Combatant]) -> void:
 			_apply_nondamage_effects_to(r)
 			combatant_updated.emit(r)
 		_spawn_ability_cost_numbers(attacker_idx)
+
+	# One resolved action covering every recipient, before _end_turn() nulls the
+	# actor and ability.
+	var logged: Array = []
+	for r: Combatant in recipients:
+		logged.append(log_target(r, before[r]))
+	_emit_action(_active, _selected_ability.ability_name, logged)
 
 	_end_turn()
 	_check_win_loss()
@@ -539,11 +612,18 @@ func confirm_party_target(target: Combatant) -> void:
 		_active, target, living_party, [])
 	if _target_all:
 		party_group_target_changed.emit(false)
+	var before: Dictionary = {}
+	for r: Combatant in recipients:
+		before[r] = r.current_hp
 	for r: Combatant in recipients:
 		_apply_nondamage_effects_to(r)
 		combatant_updated.emit(r)
 	combatant_updated.emit(_active)
 	_spawn_ability_cost_numbers(party.find(_active))
+	var logged: Array = []
+	for r: Combatant in recipients:
+		logged.append(log_target(r, before[r]))
+	_emit_action(_active, _selected_ability.ability_name, logged)
 	_end_turn()
 	_check_win_loss()
 
@@ -613,9 +693,11 @@ func confirm_enemy_target() -> void:
 			origin_x - LUNGE_DISTANCE, LUNGE_DURATION)
 		await lunge_tween.finished
 
+		var hp_before: int = target.current_hp
 		target.take_damage(damage)
 		combatant_updated.emit(target)
 		_spawn_damage_number(damage, target_sprite)
+		_emit_action(_active, ATTACK_ACTION_NAME, [log_target(target, hp_before)])
 		_start_enemy_flash(target_sprite)
 
 		var return_tween := create_tween()
@@ -626,6 +708,8 @@ func confirm_enemy_target() -> void:
 		await get_tree().create_timer(FLASH_HOLD).timeout
 	else:
 		_state = BattleState.TICKING
+		# A zero-damage attack still resolved; log it with hp_before == hp_after.
+		_emit_action(_active, ATTACK_ACTION_NAME, [log_target(target, target.current_hp)])
 
 	_end_turn()
 	_check_win_loss()
@@ -801,6 +885,32 @@ func _on_combatant_updated(combatant: Combatant) -> void:
 	if idx < 0:
 		return
 	$PartyContainer.get_child(idx).modulate.a = 0.4 if combatant.is_dead() else 1.0
+
+
+## AC5 (#186): an arena retry re-runs the same scenario with a fresh roster.
+## BattleScene reads PartyManager by reference, so a plain reload would re-enter
+## the fight with the dead combatants. Only arena launches set scenario_id, so
+## the branch below keeps that reload byte-for-byte for story battles: rebuilding
+## a story party is issue #160 and out of scope here. A stale id (the .tres was
+## deleted since launch) falls back to the same plain reload with a warning.
+func _on_retry_requested() -> void:
+	if BattleContext.scenario_id != "":
+		var scenario := ArenaScenarios.find_by_id(BattleContext.scenario_id)
+		if scenario != null:
+			_restart_scenario(scenario)
+			return
+		push_warning("BattleScene: unknown arena scenario '%s' — retrying with the current roster"
+			% BattleContext.scenario_id)
+	SceneManager.change_scene(BATTLE_SCENE)
+
+
+## Re-run `scenario` after a defeat. force_reset is deliberate: with
+## reset_on_launch = false the scenario only means "carry attrition between won
+## fights". A defeat ends the gauntlet, and retrying it with a dead party is
+## never the useful behaviour.
+func _restart_scenario(scenario: ArenaScenario) -> void:
+	ArenaController.prepare_launch(scenario, true)
+	SceneManager.change_scene(BATTLE_SCENE)
 
 
 func _on_battle_ended(victory: bool) -> void:

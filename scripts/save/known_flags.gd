@@ -25,11 +25,6 @@ const MANIFEST: Dictionary = {
 	"zone_played_sprawl_aftermath_beat4": TYPE_BOOL,
 	"zone_played_iris_intro_exit": TYPE_BOOL,
 	"zone_played_intro_four_winds_beat6": TYPE_BOOL,
-	# Experience-loop harness (#141)
-	"test_room_random_wins": TYPE_INT,
-	"test_room_pending_random": TYPE_BOOL,
-	"test_room_pending_boss": TYPE_BOOL,
-	"test_room_harness_complete": TYPE_BOOL,
 }
 
 

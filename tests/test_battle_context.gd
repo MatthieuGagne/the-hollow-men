@@ -60,3 +60,16 @@ func test_configure_no_args_clears_all_fields() -> void:
 	assert_eq(BattleContext.background_id, "")
 	assert_eq(BattleContext.return_scene, "")
 	assert_eq(BattleContext.return_spawn, "")
+
+
+func test_log_battle_defaults_off() -> void:
+	BattleContext.configure()
+	assert_false(BattleContext.log_battle)
+	assert_eq(BattleContext.scenario_id, "")
+
+
+func test_configure_resets_log_battle_so_a_story_fight_never_inherits_it() -> void:
+	BattleContext.configure("shade", "alley", "res://a.tscn", "spawn", true, "t")
+	BattleContext.configure("shade", "alley", "res://a.tscn", "spawn")
+	assert_false(BattleContext.log_battle)
+	assert_eq(BattleContext.scenario_id, "")
