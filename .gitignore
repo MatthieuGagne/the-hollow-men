@@ -32,3 +32,28 @@ knowledge/.understand-anything/
 
 # Shared Godot skill tier (junction to C:\Code\dotfiles\skills\godot)
 .claude/skills/godot-dev/
+
+# Shared Godot skill tier (junctions to C:\Code\dotfiles\skills\godot)
+.claude/skills/_vendor/
+.claude/skills/ai-behavior-trees-utility-ai/
+.claude/skills/audio-design/
+.claude/skills/dialogue-systems/
+.claude/skills/game-feel/
+.claude/skills/game-ui-ux/
+.claude/skills/godot-animation/
+.claude/skills/godot-audio/
+.claude/skills/godot-csharp/
+.claude/skills/godot-gdscript/
+.claude/skills/godot-gdscript-headless-testing/
+.claude/skills/godot-nodes-scenes/
+.claude/skills/godot-resources/
+.claude/skills/godot-shaders/
+.claude/skills/godot-signals-groups/
+.claude/skills/godot-ui-control/
+.claude/skills/input-systems/
+.claude/skills/level-design/
+.claude/skills/performance-optimization/
+.claude/skills/rpg/
+.claude/skills/save-systems/
+.claude/skills/shader-programming/
+.claude/skills/visual-novel/
