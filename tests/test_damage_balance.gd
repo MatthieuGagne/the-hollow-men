@@ -24,7 +24,7 @@ func test_no_enemy_reaches_the_damage_floor_at_any_level() -> void:
 		for lv in LEVELS:
 			var def_ := Progression.grown_stat(c.def_stat, c.def_growth, lv)
 			for e in enemies:
-				assert_gt(Combatant.mitigate(e.str_stat, def_), 1,
+				assert_gt(e.ai.base_damage(e.str_stat, def_), 1,
 					"%s STR %d vs %s DEF %d at Lv %d hits the floor" % [e.id, e.str_stat, id, def_, lv])
 
 
