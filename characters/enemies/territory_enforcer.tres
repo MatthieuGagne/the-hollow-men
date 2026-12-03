@@ -1,8 +1,10 @@
-[gd_resource type="Resource" load_steps=5 format=3]
+[gd_resource type="Resource" load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/battle/enemy_definition.gd" id="1_enemydef"]
 [ext_resource type="Script" path="res://scripts/battle/ai/territory_enforcer_ai.gd" id="2_enforcer_ai"]
 [ext_resource type="Script" path="res://scripts/battle/summon_effect.gd" id="3_summon"]
+[ext_resource type="Script" path="res://scripts/battle/ability.gd" id="4_ability"]
+[ext_resource type="Script" path="res://scripts/battle/damage_effect.gd" id="5_damage"]
 
 [sub_resource type="Resource" id="ai_enforcer"]
 script = ExtResource("2_enforcer_ai")
@@ -11,6 +13,17 @@ power = 1.5
 [sub_resource type="Resource" id="summon_backup"]
 script = ExtResource("3_summon")
 enemy_id = "block_captain"
+
+[sub_resource type="Resource" id="damage_shakedown"]
+script = ExtResource("5_damage")
+kind = 0
+power = 1.5
+
+[sub_resource type="Resource" id="attack_shakedown"]
+script = ExtResource("4_ability")
+ability_name = "Attack"
+target_mode = 3
+effects = Array[AbilityEffect]([SubResource("damage_shakedown")])
 
 [resource]
 script = ExtResource("1_enemydef")
@@ -28,5 +41,6 @@ sigil_type = 0
 sprite_path = "res://assets/sprites/enemies/shade.png"
 sprite_vframes = 1
 ai = SubResource("ai_enforcer")
+attack = SubResource("attack_shakedown")
 summon = SubResource("summon_backup")
 xp_reward = 60

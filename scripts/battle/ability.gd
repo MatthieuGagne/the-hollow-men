@@ -21,3 +21,13 @@ func targets_enemy_side() -> bool:
 
 func is_all() -> bool:
 	return target_mode in [TargetMode.ALL_ALLIES, TargetMode.ALL_ENEMIES]
+
+
+## Deterministic damage this ability would deal: the sum of its DamageEffects,
+## no variance. Used by the balance report and balance tests.
+func expected_damage(user: Combatant, target: Combatant) -> int:
+	var total: int = 0
+	for effect in effects:
+		if effect is DamageEffect:
+			total += effect.compute(user, target)
+	return total

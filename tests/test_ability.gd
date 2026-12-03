@@ -33,3 +33,34 @@ func test_no_targets_party_property() -> void:
 	# Regression: the boolean must be gone (capability replaced by target_mode).
 	assert_false("targets_party" in Ability.new(),
 		"targets_party must be removed in favor of target_mode")
+
+
+func test_combatants_default_to_the_shared_attack() -> void:
+	var reid := Combatant.from_definition(load("res://characters/reid.tres"))
+	var shade := Combatant.from_definition(load("res://characters/enemies/shade.tres"))
+	assert_eq(reid.attack.ability_name, "Attack")
+	assert_same(reid.attack, shade.attack, "both sides share one default attack")
+	assert_eq(reid.attack.target_mode, Ability.TargetMode.ONE_ENEMY)
+
+
+func test_expected_damage_is_plain_mitigation_for_the_default_attack() -> void:
+	var shade := Combatant.from_definition(load("res://characters/enemies/shade.tres"))
+	var reid := Combatant.from_definition(load("res://characters/reid.tres"))
+	assert_eq(shade.attack.expected_damage(shade, reid), Combatant.mitigate(45, 30))
+
+
+func test_security_captain_attack_pierces_at_double_power() -> void:
+	var captain := Combatant.from_definition(load("res://characters/enemies/security_captain.tres"))
+	for def_ in [0, 40, 200]:
+		var d := CombatantDefinition.new()
+		d.def_stat = def_
+		assert_eq(captain.attack.expected_damage(captain, Combatant.from_definition(d)), 76,
+			"STR 38 x2.0, DEF %d ignored" % def_)
+
+
+func test_territory_enforcer_attack_is_one_and_a_half_power() -> void:
+	var enforcer := Combatant.from_definition(load("res://characters/enemies/territory_enforcer.tres"))
+	var d := CombatantDefinition.new()
+	d.def_stat = 40
+	# round(35*40/80)=18 -> x1.5 = 27
+	assert_eq(enforcer.attack.expected_damage(enforcer, Combatant.from_definition(d)), 27)

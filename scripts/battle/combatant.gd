@@ -91,6 +91,17 @@ var abilities: Array[Ability]:
 		var cd := _char_def()
 		return cd.abilities if cd != null else ([] as Array[Ability])
 
+const DEFAULT_ATTACK_PATH: String = "res://characters/abilities/attack.tres"
+static var _default_attack: Ability = null
+
+var attack: Ability:
+	get:
+		if def.attack != null:
+			return def.attack
+		if _default_attack == null:
+			_default_attack = load(DEFAULT_ATTACK_PATH)
+		return _default_attack
+
 var ai: EnemyAI:
 	get: return (def as EnemyDefinition).ai if def is EnemyDefinition else null
 
