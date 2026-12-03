@@ -124,7 +124,7 @@ func test_enemy_hit_on_party_spawns_a_damage_number() -> void:
 	var party_sprite: Node = _scene.get_node("PartyContainer").get_child(0)
 	var labels_before := party_sprite.get_child_count()
 	_scene._begin_enemy_turn(_scene.enemies[0])
-	await wait_seconds(0.1)
+	await wait_seconds(BattleScene.LUNGE_DURATION + 0.2)
 	assert_gt(party_sprite.get_child_count(), labels_before)
 
 
