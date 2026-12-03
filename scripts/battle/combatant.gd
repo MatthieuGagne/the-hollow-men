@@ -168,6 +168,12 @@ func apply_effect(effect: StatusEffect) -> void:
 	active_effects.append(effect)
 
 
+func remove_effect(effect_name: String) -> void:
+	for i in range(active_effects.size() - 1, -1, -1):
+		if active_effects[i].effect_name == effect_name:
+			active_effects.remove_at(i)
+
+
 func add_pressure(stacks: int) -> void:
 	pressure = mini(pressure + stacks, MAX_PRESSURE_STACKS)
 
