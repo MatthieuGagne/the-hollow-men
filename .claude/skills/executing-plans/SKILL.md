@@ -51,6 +51,7 @@ After creating any new worktree, run `make worktree-init` inside it before launc
 **Batch atomicity rule (HARD):** If ANY implementer in a parallel group fails, halt the entire batch immediately. Passing implementers MUST discard their in-progress work — do NOT stage or commit partial results. Fix the failure, then re-dispatch the entire group from scratch.
 
 For each task (whether parallel or sequential):
+0. Read every skill in the task's `**Skills:**` line (skill://<name>) before writing code. Dispatching a subagent? Its prompt MUST name those skills and require it to read them first and cite in its report which guidance it applied; reviewers get the same list. A task with no `**Skills:**` line: derive it from writing-plans' Skill Map before starting.
 1. Mark as in_progress
 2. Determine task type:
    - **GDScript task** (creates or modifies `.gd` files with logic): follow the TDD cycle — write failing GUT test, write implementation, run tests to pass, refactor checkpoint, commit.

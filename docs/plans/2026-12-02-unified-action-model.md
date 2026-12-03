@@ -30,6 +30,7 @@ None — settled in grilling (scope 1, attacks-as-abilities A, symmetric present
 
 **Depends on:** none
 **Parallelizable with:** Task 2
+**Skills:** godot-gdscript, godot-gdscript-headless-testing, test-driven-development, rpg
 
 **Step 1: Rewrite the tests as pure-calculator tests**
 
@@ -143,6 +144,7 @@ Temporary bridge in `battle_scene.gd::_apply_nondamage_effects_to` (deleted in T
 
 **Depends on:** none
 **Parallelizable with:** Task 1
+**Skills:** godot-gdscript, godot-gdscript-headless-testing, test-driven-development, godot-resources, rpg
 
 **Step 1: Failing tests** (append to `tests/test_ability.gd`):
 
@@ -271,6 +273,7 @@ and `attack = SubResource("attack_override")` in `[resource]`. `territory_enforc
 
 **Depends on:** Task 1, Task 2
 **Parallelizable with:** none — consumes Task 1's calculators and Task 2's `attack`.
+**Skills:** godot-gdscript, godot-gdscript-headless-testing, test-driven-development, rpg
 
 **Step 1: Failing test** — `tests/test_action_resolver.gd`:
 
@@ -627,6 +630,7 @@ func remove_effect(effect_name: String) -> void:
 
 **Depends on:** Task 3
 **Parallelizable with:** none — Task 5 consumes `choose()`; both edit enemy-path behaviour in lockstep.
+**Skills:** godot-gdscript, godot-gdscript-headless-testing, test-driven-development, godot-resources, ai-behavior-trees-utility-ai
 
 **Step 1: Failing tests** — `tests/test_enemy_ai.gd`:
 
@@ -904,6 +908,7 @@ effects = Array[AbilityEffect]([SubResource("summon_backup")])
 
 **Depends on:** Task 4
 **Parallelizable with:** none — single owner of battle_scene.gd and its suites.
+**Skills:** godot-gdscript, godot-gdscript-headless-testing, test-driven-development, godot-nodes-scenes, godot-animation, godot-signals-groups, game-feel
 
 **Step 1: Failing tests**
 
@@ -1182,6 +1187,7 @@ Rename `resolve_recipients` params `living_party` → `living_allies`, `living_e
 
 **Depends on:** Task 5
 **Parallelizable with:** none — edits combatant.gd/enemy_ai.gd that Task 5's code must no longer reference first.
+**Skills:** godot-gdscript, godot-gdscript-headless-testing, test-driven-development, godot-resources, rpg
 
 **Step 1: Update tests**
 - `tests/test_action_resolver.gd`: remove the `pending(...)` line from `test_rerouted_drain_is_damage_but_keeps_the_mark` (it must now FAIL until Step 3).

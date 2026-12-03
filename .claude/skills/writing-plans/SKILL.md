@@ -101,7 +101,32 @@ After drafting all tasks in a batch and before inserting its Smoketest Checkpoin
 - GDScript logic tasks ALWAYS get the 6-step template
 - Group tasks into batches of 2-4; each batch MUST end with a Smoketest Checkpoint
 - Annotate every task with `**Depends on:**` and `**Parallelizable with:**` — executor reads these; vague hints are not enough
+- Declare `**Skills:**` on every task from the Skill Map below — executors and reviewers load exactly these
 - Insert a `#### Parallel Execution Groups` table before every Smoketest Checkpoint block — this is the executor's source of truth for parallel dispatch
+
+## Skill Map
+
+Fill each task's `**Skills:**` line from this table. A task touching an area MUST list its skills.
+
+| Task touches | Skills |
+|---|---|
+| any `.gd` logic | godot-gdscript, godot-gdscript-headless-testing, test-driven-development |
+| `.tres` / Resource data | godot-resources |
+| scenes, nodes, spawning | godot-nodes-scenes |
+| signals / groups | godot-signals-groups |
+| UI / Control | godot-ui-control, game-ui-ux |
+| tweens, AnimationPlayer | godot-animation |
+| hit feedback, lunge, shake, flash | game-feel |
+| stats, damage, XP, loot, balance | rpg |
+| enemy decision-making | ai-behavior-trees-utility-ai |
+| dialogue / Yarn | dialogue-systems, story-lore |
+| narrative text | story-lore |
+| maps / Tiled | tiled-map, level-design |
+| audio | godot-audio, audio-design |
+| input | input-systems |
+| save/load | save-systems |
+| shaders | godot-shaders, shader-programming |
+| perf / stutter | performance-optimization |
 
 ## Lessons Learned Gate
 
