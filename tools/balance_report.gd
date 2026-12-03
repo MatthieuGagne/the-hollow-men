@@ -1,9 +1,10 @@
 extends SceneTree
 
 ## Balance table: per party member and level, hits-to-kill and hits-survived
-## against every enemy, using the live formulas (each side's attack Ability via
-## Ability.expected_damage; variance ignored, 1-damage minimum) and live .tres data. Run headless, with $g the
-## Godot binary resolved by scripts/godot_path.ps1:
+## against every enemy, using the live formulas (enemy attacks via each enemy's
+## attack Ability, Ability.expected_damage; party hits-to-kill via Combatant.mitigate
+## on STR/PSY; variance ignored, 1-damage minimum) and live .tres data. Run
+## headless, with $g the Godot binary resolved by scripts/godot_path.ps1:
 ##   "$g" --headless -s res://tools/balance_report.gd
 
 const LEVELS: Array[int] = [1, 5, 10, 20, 30, 50, 99]

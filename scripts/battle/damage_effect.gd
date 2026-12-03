@@ -6,15 +6,15 @@ enum Kind { PHYSICAL, PIERCING, PSYCHIC }
 
 @export var kind: Kind = Kind.PHYSICAL
 
-# Multiplier on base damage. 1.0 for ordinary attacks; higher for heavy
+# Multiplier on unscaled damage. 1.0 for ordinary attacks; higher for heavy
 # single-target abilities (Heavy Blow). Applied before Pressure amplification.
 @export var power: float = 1.0
 
-# Extra damage per Pressure stack on the target, as a fraction of base damage.
-# 0.0 for every ability except Reid's finisher.
+# Extra damage per Pressure stack on the target, as a fraction of unscaled
+# damage. 0.0 for every ability except Reid's finisher.
 @export var pressure_scaling: float = 0.0
 
-# Base damage amplified by Pressure, capped additively at
+# Unscaled damage amplified by Pressure, capped additively at
 # Combatant.MAX_DAMAGE_AMPLIFICATION so no single source can exceed +100%.
 func compute(user: Combatant, target: Combatant) -> int:
 	var base: float = float(_unscaled_damage(user, target))
@@ -27,8 +27,8 @@ func compute(user: Combatant, target: Combatant) -> int:
 	return int(round(base * (1.0 + amplification)))
 
 
-# Deterministic base magnitude (pure; no RNG). Variance is applied separately
-# by Combatant.apply_damage_variance at resolution time.
+# Deterministic unscaled magnitude (pure; no RNG). Variance is applied
+# separately by Combatant.apply_damage_variance at resolution time.
 func _unscaled_damage(user: Combatant, target: Combatant) -> int:
 	match kind:
 		Kind.PHYSICAL:
