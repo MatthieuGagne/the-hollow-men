@@ -90,18 +90,26 @@ func test_damage_hit_keeps_other_statuses() -> void:
 	assert_eq(b.active_effects.size(), 1)
 
 
-func test_rerouted_drain_is_damage_but_keeps_the_mark() -> void:
-	pending("enabled in Task 6")
-	return
+func test_rerouted_drain_is_damage() -> void:
 	var a := _c(0, 0)
 	var b := _c(0, 0)
-	b.apply_effect(_status(MARK, -6))
 	var drain := DrainEffect.new()
 	drain.amount = 15
 	var out := _act(a, _ability([drain]), b)
 	assert_eq(out.hits[0].damage, 15, "HP drain is presented as damage (#178)")
 	assert_true(out.any_damage())
 	assert_eq(b.current_hp, 85)
+
+
+func test_rerouted_drain_keeps_the_mark() -> void:
+	var a := _c(0, 0)
+	var b := _c(0, 0)
+	b.apply_effect(_status(MARK, -6))
+	var drain := DrainEffect.new()
+	drain.amount = 15
+	_act(a, _ability([drain]), b)
+	pending("enabled in Task 6")
+	return
 	assert_eq(b.active_effects.size(), 1, "drain ignores DEF, so it must not spend the mark (#183)")
 
 
