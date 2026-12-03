@@ -295,7 +295,7 @@ func _add_karim_to_party() -> Combatant:
 
 
 # Party member whose only ability is a data-driven Psychic Drain on an ally —
-# exercises effect dispatch rather than calling DrainEffect.resolve() directly.
+# exercises effect dispatch rather than the calculator's pp_loss/hp_loss directly.
 func _add_drainer_to_party() -> Combatant:
 	var drain := DrainEffect.new()
 	drain.amount = 10

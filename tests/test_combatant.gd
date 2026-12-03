@@ -893,8 +893,7 @@ func test_pressure_composes_multiplicatively_with_a_def_debuff() -> void:
 func test_pressure_applied_to_a_target_raises_every_attackers_damage() -> void:
 	var unpressured := _make_combatant_with_stats(0, 30, 0, 30)
 	var pressured := _make_combatant_with_stats(0, 30, 0, 30)
-	var pressure := PressureEffect.new()
-	pressure.resolve(pressured)
+	pressured.add_pressure(1)
 	assert_eq(pressured.pressure, 1, "fixture requires one stack of Pressure")
 
 	var physical := DamageEffect.new()

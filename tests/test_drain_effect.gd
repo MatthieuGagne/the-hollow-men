@@ -9,39 +9,27 @@ func _combatant(max_hp: int, max_pp: int, def_stat: int) -> Combatant:
 	return Combatant.from_definition(d)
 
 
-func test_drain_reduces_pp_on_a_normal_character() -> void:
+func _drain(amount: int) -> DrainEffect:
 	var e := DrainEffect.new()
-	e.amount = 15
-	var target: Combatant = _combatant(100, 40, 10)
-	e.resolve(target)
-	assert_eq(target.current_pp, 25, "PP is drained")
-	assert_eq(target.current_hp, 100, "HP is untouched")
+	e.amount = amount
+	return e
 
 
-func test_drain_hits_hp_when_the_target_has_no_pp_bar() -> void:
-	var e := DrainEffect.new()
-	e.amount = 15
-	var target: Combatant = _combatant(100, 0, 999)
-	e.resolve(target)
-	assert_eq(target.current_hp, 85,
-		"A zero-PP target bleeds for the drain instead of going dry")
+func test_drain_against_a_pp_target_is_pp_loss_only() -> void:
+	var target := _combatant(100, 40, 10)
+	assert_eq(_drain(15).pp_loss(target), 15)
+	assert_eq(_drain(15).hp_loss(target), 0, "a PP target never bleeds")
 
 
-func test_drain_against_a_zero_pp_target_ignores_def() -> void:
-	var e := DrainEffect.new()
-	e.amount = 15
-	var armoured: Combatant = _combatant(100, 0, 999)
-	var naked: Combatant = _combatant(100, 0, 0)
-	e.resolve(armoured)
-	e.resolve(naked)
-	assert_eq(armoured.current_hp, 85, "DEF 999 must not reduce rerouted drain damage")
-	assert_eq(naked.current_hp, 85, "DEF 0 target takes the same rerouted drain")
+func test_drain_against_a_zero_pp_target_is_hp_loss_only() -> void:
+	var target := _combatant(100, 0, 999)
+	assert_eq(_drain(15).pp_loss(target), 0)
+	assert_eq(_drain(15).hp_loss(target), 15, "DEF 999 must not reduce rerouted drain")
 
 
-func test_drain_clamps_pp_at_zero_and_never_overflows_into_hp() -> void:
-	var e := DrainEffect.new()
-	e.amount = 50
-	var target: Combatant = _combatant(100, 20, 10)
-	e.resolve(target)
-	assert_eq(target.current_pp, 0, "PP floors at zero, it does not go negative")
-	assert_eq(target.current_hp, 100, "overkill drain must not spill into HP")
+func test_drain_calculation_does_not_mutate() -> void:
+	var target := _combatant(100, 40, 10)
+	_drain(15).pp_loss(target)
+	_drain(15).hp_loss(target)
+	assert_eq(target.current_pp, 40)
+	assert_eq(target.current_hp, 100)

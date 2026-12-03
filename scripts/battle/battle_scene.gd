@@ -499,9 +499,14 @@ func _apply_nondamage_effects_to(recipient: Combatant) -> void:
 			if summoned != null:
 				add_enemy(summoned)
 		elif effect is DrainEffect:
-			effect.resolve(recipient)
+			recipient.drain_pp(effect.pp_loss(recipient))
+			if effect.hp_loss(recipient) > 0:
+				recipient.take_damage(effect.hp_loss(recipient))
 		elif effect is PressureEffect:
-			effect.resolve(recipient)
+			if effect.consumes:
+				recipient.consume_pressure()
+			else:
+				recipient.add_pressure(effect.stacks)
 
 
 # The menu caches affordability at setup(), but enemies keep attacking while the
