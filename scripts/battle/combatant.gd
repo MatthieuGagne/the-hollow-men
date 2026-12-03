@@ -105,9 +105,6 @@ var attack: Ability:
 var ai: EnemyAI:
 	get: return (def as EnemyDefinition).ai if def is EnemyDefinition else null
 
-var summon: SummonEffect:
-	get: return (def as EnemyDefinition).summon if def is EnemyDefinition else null
-
 var xp_reward: int:
 	get: return (def as EnemyDefinition).xp_reward if def is EnemyDefinition else 0
 

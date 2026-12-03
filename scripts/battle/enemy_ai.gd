@@ -23,20 +23,35 @@ func attack_damage(attacker: Combatant, target: Combatant) -> int:
 		target.get_effective_stat(StatusEffect.StatAxis.DEF)))
 
 
-## Applies `damage` and returns the resolved attack descriptor. `hp_before` is
-## captured before take_damage (which clamps at 0), so the battle log never has
-## to reconstruct it from an inflated damage number. Every AI attack — base or
-## override — must go through here.
-static func attack_result(target: Combatant, damage: int) -> Dictionary:
-	var hp_before: int = target.current_hp
-	target.take_damage(damage)
-	return {"action": "attack", "target": target, "damage": damage,
-		"hp_before": hp_before}
+## Decide step only: what this enemy does this turn. Never mutates a combatant
+## except the actor's own ai_state bookkeeping. Null passes the turn.
+func choose(actor: Combatant, allies: Array[Combatant], opponents: Array[Combatant]) -> BattleAction:
+	var target := random_living(opponents)
+	if target == null:
+		return null
+	var r: Array[Combatant] = [target]
+	return BattleAction.new(actor, actor.attack, r)
 
 
-func resolve_action(combatant: Combatant, party: Array[Combatant], enemies: Array[Combatant], add_enemy_fn: Callable) -> Dictionary:
-	var living: Array[Combatant] = party.filter(func(p: Combatant) -> bool: return p.is_alive())
-	if living.is_empty():
-		return {}
-	var target: Combatant = living[randi() % living.size()]
-	return attack_result(target, attack_damage(combatant, target))
+static func living(group: Array[Combatant]) -> Array[Combatant]:
+	var out: Array[Combatant] = []
+	out.assign(group.filter(func(c: Combatant) -> bool: return c.is_alive()))
+	return out
+
+
+static func random_living(group: Array[Combatant]) -> Combatant:
+	var alive := living(group)
+	return null if alive.is_empty() else alive[randi() % alive.size()]
+
+
+## effect_name of the first status `ability` applies, so AI checks read the
+## same data the ability writes.
+static func status_name(ability: Ability) -> String:
+	for effect in ability.effects:
+		if effect is ApplyStatusEffect and effect.status != null:
+			return effect.status.effect_name
+	return ""
+
+
+static func has_status(c: Combatant, effect_name: String) -> bool:
+	return c.active_effects.any(func(e: StatusEffect) -> bool: return e.effect_name == effect_name)
