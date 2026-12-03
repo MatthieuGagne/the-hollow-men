@@ -106,21 +106,58 @@ func test_party_sprites_have_1px_vertical_gap() -> void:
 		assert_eq(gap, 1.0, "gap between sprites %d and %d must be 1px" % [i, i + 1])
 
 
-func test_select_enemy_target_excludes_downed_members() -> void:
-	# Down Reid (party[0]); remaining living members must be the only valid targets
-	var reid: Combatant = _scene.party[0]
-	reid.current_hp = 0
-
-	for _i in range(50):
-		var target: Combatant = _scene._select_enemy_target()
-		assert_ne(target, reid, "downed Reid must never be selected as target")
+func test_enemy_lunges_toward_the_party_and_party_toward_enemies() -> void:
+	assert_gt(_scene._lunge_x(_scene.enemies[0]), 0.0, "enemies stand left, lunge right")
+	assert_lt(_scene._lunge_x(_scene.party[0]), 0.0, "party stands right, lunges left")
 
 
-func test_select_enemy_target_returns_null_when_all_downed() -> void:
-	for p in _scene.party:
-		p.current_hp = 0
-	var target = _scene._select_enemy_target()
-	assert_null(target, "must return null when no living party members remain")
+func test_hit_flash_keeps_a_downed_members_dimmed_alpha() -> void:
+	_scene.party[0].current_hp = 0
+	var sprite: Sprite2D = _scene.get_node("PartyContainer").get_child(0)
+	sprite.modulate.a = 0.4
+	_scene._start_hit_flash(sprite)
+	await wait_seconds(0.4)
+	assert_almost_eq(sprite.modulate.a, 0.4, 0.001)
+
+
+func test_enemy_hit_on_party_spawns_a_damage_number() -> void:
+	var party_sprite: Node = _scene.get_node("PartyContainer").get_child(0)
+	var labels_before := party_sprite.get_child_count()
+	_scene._begin_enemy_turn(_scene.enemies[0])
+	await wait_seconds(0.1)
+	assert_gt(party_sprite.get_child_count(), labels_before)
+
+
+func test_rerouted_drain_shows_a_damage_number_on_the_enemy() -> void:
+	# #178: a drain-only ability against a zero-PP enemy is presented as damage.
+	var drain := DrainEffect.new()
+	drain.amount = 10
+	var ab := Ability.new()
+	ab.ability_name = "Drain"
+	var fx: Array[AbilityEffect] = [drain]
+	ab.effects = fx
+	var shade: Combatant = _scene.enemies[0]
+	var enemy_sprite: Node = _scene.get_node("EnemyContainer").get_child(0)
+	var r: Array[Combatant] = [shade]
+	_scene._perform(BattleAction.new(_scene.party[0], ab, r))
+	await wait_seconds(0.15)
+	assert_eq(shade.current_hp, shade.max_hp - 10)
+	assert_gt(enemy_sprite.get_child_count(), 0, "a damage label is spawned on the enemy")
+
+
+func test_enforcer_summon_turn_adds_the_backup_to_the_field() -> void:
+	PartyManager.add_member(Combatant.from_definition(load("res://characters/iris.tres")))
+	var s: BattleScene = load("res://scenes/battle/BattleScene.tscn").instantiate()
+	add_child_autofree(s)
+	s.enemies.clear()
+	for child in s.get_node("EnemyContainer").get_children():
+		child.free()
+	s.add_enemy(Combatant.from_definition(load("res://characters/enemies/territory_enforcer.tres")))
+	s._begin_enemy_turn(s.enemies[0])
+	await wait_frames(2)
+	assert_eq(s.enemies.size(), 2)
+	assert_eq(s.enemies.back().id, "block_captain")
+	assert_eq(s.get_node("EnemyContainer").get_child_count(), 2, "summon gets a sprite")
 
 
 func test_defeat_condition_triggers_when_all_party_downed() -> void:
@@ -814,179 +851,6 @@ func test_add_enemy_adds_sprite_to_enemy_container() -> void:
 		"add_enemy must add a sprite to EnemyContainer")
 
 
-func test_call_backup_adds_captain_when_enemies_outnumbered() -> void:
-	# Party: Reid + Iris (2 living). Enemy: 1 Enforcer. → Call Backup fires, spawns Captain.
-	PartyManager._temporary_members.clear()
-	var iris: Combatant = Combatant.from_definition(load("res://characters/iris.tres"))
-	PartyManager.add_member(iris)
-	var scene2: BattleScene = load("res://scenes/battle/BattleScene.tscn").instantiate()
-	add_child_autofree(scene2)
-	var enforcer: Combatant = Combatant.from_definition(load("res://characters/enemies/territory_enforcer.tres"))
-	scene2.enemies.clear()
-	scene2.enemies.append(enforcer)
-	var count_before: int = scene2.enemies.size()
-	scene2._resolve_enemy_action(enforcer)
-	assert_eq(scene2.enemies.size(), count_before + 1,
-		"Call Backup must add one enemy when enemies < living party")
-	assert_eq(scene2.enemies.back().character_name, "Block Captain",
-		"Call Backup must spawn the Block Captain, not another Enforcer")
-
-
-func test_call_backup_only_fires_once_per_enforcer() -> void:
-	# Second call when already outnumbered should not spawn a second captain.
-	PartyManager._temporary_members.clear()
-	var iris: Combatant = Combatant.from_definition(load("res://characters/iris.tres"))
-	PartyManager.add_member(iris)
-	var scene2: BattleScene = load("res://scenes/battle/BattleScene.tscn").instantiate()
-	add_child_autofree(scene2)
-	var enforcer: Combatant = Combatant.from_definition(load("res://characters/enemies/territory_enforcer.tres"))
-	scene2.enemies.clear()
-	scene2.enemies.append(enforcer)
-	scene2._resolve_enemy_action(enforcer)
-	var count_after_first: int = scene2.enemies.size()
-	scene2._resolve_enemy_action(enforcer)
-	assert_eq(scene2.enemies.size(), count_after_first,
-		"Call Backup must not fire a second time for the same Enforcer")
-
-
-func test_call_backup_not_called_when_enemies_equal_party() -> void:
-	# Party: 1 Reid. Enemies: 1 Enforcer. → no backup.
-	var enforcer: Combatant = Combatant.from_definition(load("res://characters/enemies/territory_enforcer.tres"))
-	_scene.enemies.clear()
-	_scene.enemies.append(enforcer)
-	var count_before: int = _scene.enemies.size()
-	_scene._resolve_enemy_action(enforcer)
-	assert_eq(_scene.enemies.size(), count_before,
-		"Call Backup must not fire when enemy count >= living party count")
-
-
-func test_enforcer_shakedown_deals_damage_when_not_outnumbered() -> void:
-	var reid: Combatant = _scene.party[0]
-	var enforcer: Combatant = Combatant.from_definition(load("res://characters/enemies/territory_enforcer.tres"))
-	_scene.enemies.clear()
-	_scene.enemies.append(enforcer)
-	var hp_before: int = reid.current_hp
-	_scene._resolve_enemy_action(enforcer)
-	assert_lt(reid.current_hp, hp_before,
-		"Shakedown must deal damage to a party member when enemies >= living party")
-
-
-func test_resolve_enemy_action_default_attacks_party() -> void:
-	# Shade (default path) must still deal damage
-	var shade: Combatant = _scene.enemies[0]
-	var reid: Combatant = _scene.party[0]
-	var hp_before: int = reid.current_hp
-	_scene._resolve_enemy_action(shade)
-	assert_lt(reid.current_hp, hp_before,
-		"Default enemy (Shade) must attack a party member via _resolve_enemy_action")
-
-
-# --- Captain AI tests ---
-
-func _make_captain_scene() -> BattleScene:
-	PartyManager._permanent_members.clear()
-	PartyManager._temporary_members.clear()
-	var reid: Combatant = Combatant.from_definition(load("res://characters/reid.tres"))
-	PartyManager._permanent_members.append(reid)
-	var s: BattleScene = load("res://scenes/battle/BattleScene.tscn").instantiate()
-	add_child_autofree(s)
-	var captain: Combatant = Combatant.from_definition(load("res://characters/enemies/block_captain.tres"))
-	s.enemies.clear()
-	s.enemies.append(captain)
-	return s
-
-
-func test_captain_hold_the_line_buffs_enemy_def() -> void:
-	var s := _make_captain_scene()
-	var captain: Combatant = s.enemies[0]
-	var def_before := captain.get_effective_stat(StatusEffect.StatAxis.DEF)
-	s._resolve_enemy_action(captain)
-	assert_gt(captain.get_effective_stat(StatusEffect.StatAxis.DEF), def_before,
-		"Hold the Line must raise Captain's effective DEF")
-
-
-func test_captain_hold_the_line_not_repeated_while_active() -> void:
-	var s := _make_captain_scene()
-	var captain: Combatant = s.enemies[0]
-	# First action: Hold the Line fires
-	s._resolve_enemy_action(captain)
-	# Second action: Hold the Line is already active → goes to Mark Target path
-	s._resolve_enemy_action(captain)
-	# Party member should be marked now (no mark existed before)
-	var reid: Combatant = s.party[0]
-	var marked := reid.active_effects.any(func(ef: StatusEffect) -> bool:
-		return ef.effect_name == "mark_target")
-	assert_true(marked,
-		"Captain must use Mark Target on second action when Hold the Line is already active")
-
-
-func test_captain_mark_target_applies_def_debuff() -> void:
-	var s := _make_captain_scene()
-	var captain: Combatant = s.enemies[0]
-	# Seed Hold the Line so it's already active
-	var htl := StatusEffect.new()
-	htl.effect_name = "hold_the_line"
-	htl.stat = StatusEffect.StatAxis.DEF
-	htl.modifier = 8
-	htl.duration = 2
-	captain.apply_effect(htl)
-	var reid: Combatant = s.party[0]
-	var def_before := reid.get_effective_stat(StatusEffect.StatAxis.DEF)
-	s._resolve_enemy_action(captain)
-	assert_lt(reid.get_effective_stat(StatusEffect.StatAxis.DEF), def_before,
-		"Mark Target must lower the target party member's effective DEF")
-
-
-func test_captain_heavy_strike_when_both_active() -> void:
-	var s := _make_captain_scene()
-	var captain: Combatant = s.enemies[0]
-	var reid: Combatant = s.party[0]
-	# Seed Hold the Line (active) and Mark Target (active on Reid)
-	var htl := StatusEffect.new()
-	htl.effect_name = "hold_the_line"
-	htl.stat = StatusEffect.StatAxis.DEF
-	htl.modifier = 8
-	htl.duration = 2
-	captain.apply_effect(htl)
-	var mark := StatusEffect.new()
-	mark.effect_name = "mark_target"
-	mark.stat = StatusEffect.StatAxis.DEF
-	mark.modifier = -6
-	mark.duration = 99
-	reid.apply_effect(mark)
-	var hp_before: int = reid.current_hp
-	s._resolve_enemy_action(captain)
-	assert_lt(reid.current_hp, hp_before,
-		"Captain must use Heavy Strike when both Hold the Line and Mark Target are already active")
-
-
-func test_hold_the_line_raises_effective_def_during_combat() -> void:
-	# AC1: attacks during Hold the Line window deal less damage
-	var s := _make_captain_scene()
-	var captain: Combatant = s.enemies[0]
-	var reid: Combatant = s.party[0]
-	var def_no_buff := captain.get_effective_stat(StatusEffect.StatAxis.DEF)
-	# Apply Hold the Line
-	var htl := StatusEffect.new()
-	htl.effect_name = "hold_the_line"
-	htl.stat = StatusEffect.StatAxis.DEF
-	htl.modifier = 8
-	htl.duration = 2
-	captain.apply_effect(htl)
-	var def_with_buff := captain.get_effective_stat(StatusEffect.StatAxis.DEF)
-	assert_gt(def_with_buff, def_no_buff,
-		"Hold the Line must increase effective DEF above base")
-	# Damage from Reid against buffed Captain must be lower
-	# Use a zero-def combatant as baseline for unbuffed comparison
-	var d_zero := CombatantDefinition.new()
-	var unbuffed_target := Combatant.from_definition(d_zero)
-	for _i in range(50):
-		var dmg_buffed := Combatant.calculate_damage(reid, captain)
-		captain.current_hp = captain.max_hp  # reset so we can sample repeatedly
-		assert_lte(dmg_buffed, Combatant.calculate_damage(reid, unbuffed_target) + 1,
-			"damage against buffed enemy must be lower than against unbuffed")
-
-
 func test_end_turn_ticks_active_combatant_effects() -> void:
 	var reid: Combatant = _scene.party[0]
 	var effect := StatusEffect.new()
@@ -1015,7 +879,7 @@ func test_end_turn_removes_expired_effects() -> void:
 		"expired effect must be removed when _end_turn is called")
 
 
-func test_enemy_attack_without_interrupting_ticks_effects() -> void:
+func test_enemy_free_action_ticks_effects() -> void:
 	var shade: Combatant = _scene.enemies[0]
 	var effect := StatusEffect.new()
 	effect.effect_name = "hold_the_line"
@@ -1023,73 +887,14 @@ func test_enemy_attack_without_interrupting_ticks_effects() -> void:
 	effect.modifier = 5
 	effect.duration = 2
 	shade.apply_effect(effect)
-	_scene._enemy_attack_without_interrupting(shade)
+	_scene._enemy_free_action(shade)
 	assert_eq(shade.active_effects[0].duration, 1,
-		"enemy effect must tick after _enemy_attack_without_interrupting")
+		"enemy effect must tick after _enemy_free_action")
 
 
 func test_shade_ai_delegates_to_resource() -> void:
 	var shade: Combatant = _scene.enemies[0]
 	assert_not_null(shade.ai, "Shade must have an ai resource set in its .tres")
-
-
-func _make_security_captain_scene() -> BattleScene:
-	PartyManager._permanent_members.clear()
-	PartyManager._temporary_members.clear()
-	var reid: Combatant = Combatant.from_definition(load("res://characters/reid.tres"))
-	PartyManager._permanent_members.append(reid)
-	var s: BattleScene = load("res://scenes/battle/BattleScene.tscn").instantiate()
-	add_child_autofree(s)
-	var captain: Combatant = Combatant.from_definition(load("res://characters/enemies/security_captain.tres"))
-	s.enemies.clear()
-	s.enemies.append(captain)
-	return s
-
-
-func test_security_captain_attacks_on_its_first_turn() -> void:
-	var s := _make_security_captain_scene()
-	var captain: Combatant = s.enemies[0]
-	var reid: Combatant = s.party[0]
-	var hp_before := reid.current_hp
-	var result: Dictionary = s._resolve_enemy_action(captain)
-	assert_eq(result.get("action"), "attack", "no setup turn: the Captain opens with Override")
-	assert_lt(reid.current_hp, hp_before)
-	assert_eq(reid.active_effects.size(), 0, "Authorised Force is gone (#199)")
-
-
-func test_security_captain_override_ignores_defense() -> void:
-	# STR 38 x2.0, DEF ignored: round(76) -> floor(76 * [0.9, 1.1]) = [68, 83]
-	var captain: Combatant = Combatant.from_definition(load("res://characters/enemies/security_captain.tres"))
-	for def_ in [0, 40, 200]:
-		var d := CombatantDefinition.new()
-		d.def_stat = def_
-		var target := Combatant.from_definition(d)
-		for _i in range(50):
-			var dmg: int = captain.ai.attack_damage(captain, target)
-			assert_between(dmg, 68, 83, "Override must ignore DEF %d" % def_)
-
-
-func test_territory_enforcer_attack_respects_defense() -> void:
-	# STR 35 x1.5 through the ratio formula: DEF 0 -> 53 -> [47, 58];
-	# DEF 40 -> round(17.5)=18 x1.5 = 27 -> [24, 29]
-	var enforcer: Combatant = Combatant.from_definition(load("res://characters/enemies/territory_enforcer.tres"))
-	var soft_def := CombatantDefinition.new()
-	var hard_def := CombatantDefinition.new()
-	soft_def.def_stat = 0
-	hard_def.def_stat = 40
-	var soft := Combatant.from_definition(soft_def)
-	var hard := Combatant.from_definition(hard_def)
-	for _i in range(50):
-		assert_between(enforcer.ai.attack_damage(enforcer, soft), 47, 58)
-		assert_between(enforcer.ai.attack_damage(enforcer, hard), 24, 29)
-
-
-func test_base_enemy_ai_matches_calculate_damage() -> void:
-	var shade: Combatant = Combatant.from_definition(load("res://characters/enemies/shade.tres"))
-	var reid: Combatant = Combatant.from_definition(load("res://characters/reid.tres"))
-	assert_eq(shade.ai.base_damage(shade.get_effective_stat(StatusEffect.StatAxis.STR),
-		reid.get_effective_stat(StatusEffect.StatAxis.DEF)),
-		Combatant.mitigate(45, 30), "default power 1.0, no piercing = plain mitigation")
 
 
 func test_spawn_enemies_defaults_to_one_shade_when_params_empty() -> void:

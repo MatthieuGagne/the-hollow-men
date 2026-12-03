@@ -13,13 +13,12 @@ signal party_group_target_changed(active: bool)
 signal pause_toggled(paused: bool)
 ## One resolved action: {time: float, actor: String, action: String,
 ## targets: Array[Dictionary{name, hp_before, hp_after, hp_max}]}.
-## Emitted from every resolution site; BattleLog is the only consumer today.
+## Emitted only by _perform(), at resolve time; BattleLog is the only consumer.
 signal action_resolved(entry: Dictionary)
 
 enum BattleState { TICKING, AWAITING_INPUT, ANIMATING, ENDED, SELECTING_ALLY, SELECTING_ENEMY, PAUSED }
 
 const SPRITE_FRAME_HEIGHT: int = 24
-const ATTACK_ACTION_NAME: String = "Attack"
 const SPRITE_GAP_PX: int       = 1
 
 const SLOT_POSITIONS: Array[int] = [
@@ -40,6 +39,7 @@ const HP_COST_COLOR := Color.WHITE
 const LUNGE_DISTANCE:      float = 20.0
 const LUNGE_DURATION:      float = 0.1
 const LUNGE_RETURN_DUR:    float = 0.15
+const HOME_X:              float = 0.0    # both containers place sprites at x = 0
 const FLASH_PULSE_HALF:    float = 0.05   # each pulse = 2 × this (up + down)
 const FLASH_PULSES:        int   = 3      # 3 pulses × 0.1s = 0.3s total
 const FLASH_HOLD:          float = 0.15   # remaining flash after return (0.3 - 0.15)
@@ -101,25 +101,25 @@ var battle_log: BattleLog = null
 # Pure: maps target_mode (+ live toggle) to the recipient list. No mutation.
 # `expanded` only matters for switchable ONE_* abilities (player toggled single->all).
 static func resolve_recipients(mode: int, expanded: bool, user: Combatant, picked: Combatant,
-		living_party: Array[Combatant], living_enemies: Array[Combatant]) -> Array[Combatant]:
+		living_allies: Array[Combatant], living_opponents: Array[Combatant]) -> Array[Combatant]:
 	match mode:
 		Ability.TargetMode.SELF:
 			var r: Array[Combatant] = [user]
 			return r
 		Ability.TargetMode.ONE_ALLY:
 			if expanded:
-				return living_party
+				return living_allies
 			var r: Array[Combatant] = [picked]
 			return r
 		Ability.TargetMode.ALL_ALLIES:
-			return living_party
+			return living_allies
 		Ability.TargetMode.ONE_ENEMY:
 			if expanded:
-				return living_enemies
+				return living_opponents
 			var r: Array[Combatant] = [picked]
 			return r
 		Ability.TargetMode.ALL_ENEMIES:
-			return living_enemies
+			return living_opponents
 	var empty: Array[Combatant] = []
 	return empty
 
@@ -147,30 +147,82 @@ static func _names(combatants: Array[Combatant]) -> PackedStringArray:
 	return out
 
 
-func _emit_action(actor: Combatant, action: String, targets: Array) -> void:
-	if actor == null:
-		return
-	action_resolved.emit({"time": _elapsed, "actor": actor.character_name,
-		"action": action, "targets": targets})
+## Resolve -> log -> present: the only path by which an action changes a
+## combatant. Returns false, changing nothing, when the actor cannot pay.
+## `blocking` actions own the screen (ANIMATING while damaging); free actions
+## during player input play their visuals without touching the state.
+func _perform(action: BattleAction, blocking: bool = true) -> bool:
+	var outcome := ActionResolver.resolve(action)
+	if outcome == null:
+		return false
+	for s: Combatant in outcome.summoned:
+		add_enemy(s)
+	_emit_outcome(outcome)
+	if blocking and outcome.any_damage():
+		_state = BattleState.ANIMATING
+	await _present(outcome)
+	return true
 
 
-# Log one enemy resolution. Attacks carry the true pre-hit HP captured inside
-# EnemyAI.attack_result; non-attack turns (buff/debuff/summon) carry a label and
-# optionally a target, and render as "(no target)" when they have none. An empty
-# result means the AI declined to act and is not logged.
-func _emit_enemy_result(combatant: Combatant, result: Dictionary) -> void:
-	if result.is_empty():
-		return
-	if result.get("action") == "attack":
-		var hit: Combatant = result["target"]
-		_emit_action(combatant, ATTACK_ACTION_NAME,
-			[log_target(hit, int(result["hp_before"]))])
-		return
+func _emit_outcome(outcome: ActionOutcome) -> void:
 	var targets: Array = []
-	if result.has("target"):
-		var target: Combatant = result["target"]
-		targets.append(log_target(target, target.current_hp))
-	_emit_action(combatant, str(result.get("label", result.get("action", ""))), targets)
+	for hit: ActionHit in outcome.hits:
+		targets.append(log_target(hit.target, hit.hp_before))
+	action_resolved.emit({"time": _elapsed, "actor": outcome.actor.character_name,
+		"action": outcome.ability.ability_name, "targets": targets})
+
+
+## Same visuals for both sides, mirrored: lunge toward the other side if the
+## action dealt damage, then per-recipient number + flash, cost numbers, return.
+func _present(outcome: ActionOutcome) -> void:
+	var actor_sprite := _sprite_of(outcome.actor)
+	var lunges: bool = outcome.any_damage() and actor_sprite != null
+	combatant_updated.emit(outcome.actor)
+	if lunges:
+		await _tween_x(actor_sprite, _lunge_x(outcome.actor), LUNGE_DURATION)
+	for hit: ActionHit in outcome.hits:
+		combatant_updated.emit(hit.target)
+		var sprite := _sprite_of(hit.target)
+		if hit.damage > 0 and sprite != null:
+			_spawn_damage_number(hit.damage, sprite)
+			_start_hit_flash(sprite)
+	_spawn_ability_cost_numbers(outcome.actor, outcome.ability)
+	if lunges:
+		await _tween_x(actor_sprite, HOME_X, LUNGE_RETURN_DUR)
+		await get_tree().create_timer(FLASH_HOLD).timeout
+
+
+func _sprite_of(c: Combatant) -> Sprite2D:
+	var idx := party.find(c)
+	var container: Node = $PartyContainer
+	if idx < 0:
+		idx = enemies.find(c)
+		container = $EnemyContainer
+	if idx < 0 or idx >= container.get_child_count():
+		return null
+	return container.get_child(idx)
+
+
+## Party stands on the right and lunges left; enemies the mirror.
+func _lunge_x(c: Combatant) -> float:
+	return HOME_X - LUNGE_DISTANCE if party.has(c) else HOME_X + LUNGE_DISTANCE
+
+
+func _tween_x(sprite: Sprite2D, x: float, duration: float) -> void:
+	var tween := create_tween()
+	tween.tween_property(sprite, "position:x", x, duration)
+	await tween.finished
+
+
+## Pulses overbright and settles back on the sprite's current modulate, so a
+## downed party member's dimmed alpha survives the flash.
+func _start_hit_flash(sprite: Sprite2D) -> void:
+	var rest := sprite.modulate
+	var bright := Color(OVERBRIGHT.r, OVERBRIGHT.g, OVERBRIGHT.b, rest.a)
+	var flash_tween := create_tween()
+	for _i in range(FLASH_PULSES):
+		flash_tween.tween_property(sprite, "modulate", bright, FLASH_PULSE_HALF)
+		flash_tween.tween_property(sprite, "modulate", rest, FLASH_PULSE_HALF)
 
 
 func _ready() -> void:
@@ -265,7 +317,7 @@ func _process(delta: float) -> void:
 			combatant.tick_atb(delta)
 			combatant_updated.emit(combatant)
 			if combatant.atb_full() and not combatant.is_dead():
-				_enemy_attack_without_interrupting(combatant)
+				_enemy_free_action(combatant)
 				_check_win_loss()
 				if _state == BattleState.ENDED:
 					return
@@ -395,43 +447,27 @@ func _begin_player_turn(combatant: Combatant) -> void:
 func _begin_enemy_turn(combatant: Combatant) -> void:
 	_active = combatant
 	_state = BattleState.ANIMATING
-	var result := _resolve_enemy_action(combatant)
-	if result.get("action") == "attack":
-		var target: Combatant = result["target"]
-		var damage: int = result["damage"]
-		combatant_updated.emit(target)
-		var idx: int = party.find(target)
-		_spawn_damage_number(damage, $PartyContainer.get_child(idx))
-	_emit_enemy_result(combatant, result)
-	await get_tree().create_timer(0.3).timeout
+	var action := _choose_enemy_action(combatant)
+	if action != null:
+		await _perform(action)
 	_end_turn()
 	_check_win_loss()
 
 
-func _enemy_attack_without_interrupting(combatant: Combatant) -> void:
-	var result := _resolve_enemy_action(combatant)
-	if result.get("action") == "attack":
-		var target: Combatant = result["target"]
-		var damage: int = result["damage"]
-		combatant_updated.emit(target)
-		var idx: int = party.find(target)
-		_spawn_damage_number(damage, $PartyContainer.get_child(idx))
-	_emit_enemy_result(combatant, result)
+## An enemy whose gauge fills while a party member is choosing acts without
+## taking the screen: its visuals play, the menu stays live.
+func _enemy_free_action(combatant: Combatant) -> void:
+	var action := _choose_enemy_action(combatant)
+	if action != null:
+		_perform(action, false)
 	combatant.tick_effects()
 	combatant.consume_atb()
 
 
-func _resolve_enemy_action(combatant: Combatant) -> Dictionary:
+func _choose_enemy_action(combatant: Combatant) -> BattleAction:
 	if combatant.ai == null:
-		return {}
-	return combatant.ai.resolve_action(combatant, party, enemies, Callable(self, "add_enemy"))
-
-
-func _select_enemy_target() -> Combatant:
-	var living: Array[Combatant] = party.filter(func(p: Combatant) -> bool: return p.is_alive())
-	if living.is_empty():
 		return null
-	return living[randi() % living.size()]
+	return combatant.ai.choose(combatant, enemies, party)
 
 
 # Picks which of the active combatant's abilities the pending action uses.
@@ -475,40 +511,6 @@ func execute_action(action_name: String) -> void:
 	_begin_enemy_targeting(action_name)
 
 
-# Apply each DamageEffect with variance and sum it (deterministic per call; dead-safe pre-await).
-func _compute_damage_for(recipient: Combatant) -> int:
-	var dmg: int = 0
-	for effect in _selected_ability.effects:
-		if effect is DamageEffect:
-			dmg += Combatant.apply_damage_variance(effect.compute(_active, recipient))
-	return dmg
-
-
-# Apply non-damage effects (heal/status/summon/drain/pressure) to a recipient.
-# Called at impact peak.
-func _apply_nondamage_effects_to(recipient: Combatant) -> void:
-	for effect in _selected_ability.effects:
-		if effect is HealEffect:
-			recipient.heal(effect.compute_heal(_active, recipient))
-		elif effect is ApplyStatusEffect:
-			var inst: StatusEffect = effect.make_instance()
-			if inst != null:
-				recipient.apply_effect(inst)
-		elif effect is SummonEffect:
-			var summoned: Combatant = effect.make_summon()
-			if summoned != null:
-				add_enemy(summoned)
-		elif effect is DrainEffect:
-			recipient.drain_pp(effect.pp_loss(recipient))
-			if effect.hp_loss(recipient) > 0:
-				recipient.take_damage(effect.hp_loss(recipient))
-		elif effect is PressureEffect:
-			if effect.consumes:
-				recipient.consume_pressure()
-			else:
-				recipient.add_pressure(effect.stacks)
-
-
 # The menu caches affordability at setup(), but enemies keep attacking while the
 # menu or the target cursor is open, so HP/PP can fall before confirmation. A
 # failed cost check is not a spent turn: restore the picker with affordability
@@ -521,92 +523,23 @@ func _return_to_action_menu() -> void:
 	_action_menu.show()
 
 
-# SELF abilities resolve with no selection step and no lunge.
+## A party member's chosen action. A failed cost check is not a spent turn:
+## the picker comes back with affordability recomputed.
+func _perform_player_turn(ability: Ability, recipients: Array[Combatant]) -> void:
+	if _active == null or ability == null or recipients.is_empty():
+		_end_turn()
+		_check_win_loss()
+		return
+	if not await _perform(BattleAction.new(_active, ability, recipients)):
+		_return_to_action_menu()
+		return
+	_end_turn()
+	_check_win_loss()
+
+
 func _cast_self() -> void:
-	if not _active.pay_cost(_selected_ability):
-		_return_to_action_menu()
-		return
-	var hp_before: int = _active.current_hp
-	_apply_nondamage_effects_to(_active)
-	combatant_updated.emit(_active)
-	_spawn_ability_cost_numbers(party.find(_active))
-	_emit_action(_active, _selected_ability.ability_name, [log_target(_active, hp_before)])
-	_end_turn()
-	_check_win_loss()
-
-
-# Resolve an enemy-side ability against its recipient list (1..N). A damaging
-# cast plays one shared lunge, then flashes + damages every recipient at once.
-func _perform_ability_on(recipients: Array[Combatant]) -> void:
-	if recipients.is_empty():
-		_end_turn()
-		_check_win_loss()
-		return
-	if _active == null or _selected_ability == null:
-		_end_turn()
-		_check_win_loss()
-		return
-	if not _active.pay_cost(_selected_ability):
-		_return_to_action_menu()
-		return
-	combatant_updated.emit(_active)
-
-	# Pre-await damage map keeps results stable across the animation (dead-safe).
-	var dmg: Dictionary = {}
-	var before: Dictionary = {}
-	var any_damage: bool = false
-	for r: Combatant in recipients:
-		var d: int = _compute_damage_for(r)
-		dmg[r] = d
-		before[r] = r.current_hp
-		if d > 0:
-			any_damage = true
-
-	var attacker_idx: int = party.find(_active)
-
-	if any_damage:
-		var attacker_sprite: Sprite2D = $PartyContainer.get_child(attacker_idx)
-		_state = BattleState.ANIMATING
-
-		var origin_x: float = attacker_sprite.position.x
-		var lunge_tween := create_tween()
-		lunge_tween.tween_property(attacker_sprite, "position:x",
-			origin_x - LUNGE_DISTANCE, LUNGE_DURATION)
-		await lunge_tween.finished
-
-		for r: Combatant in recipients:
-			r.take_damage(dmg[r])
-			_apply_nondamage_effects_to(r)
-			combatant_updated.emit(r)
-			var ridx: int = enemies.find(r)
-			if ridx >= 0:
-				var rsprite: Sprite2D = $EnemyContainer.get_child(ridx)
-				_spawn_damage_number(dmg[r], rsprite)
-				_start_enemy_flash(rsprite)
-		_spawn_ability_cost_numbers(attacker_idx)
-
-		var return_tween := create_tween()
-		return_tween.tween_property(attacker_sprite, "position:x",
-			origin_x, LUNGE_RETURN_DUR)
-		await return_tween.finished
-
-		await get_tree().create_timer(FLASH_HOLD).timeout
-	else:
-		# Pure debuff/buff on the enemy side — no lunge, straight to TICKING.
-		for r: Combatant in recipients:
-			_apply_nondamage_effects_to(r)
-			combatant_updated.emit(r)
-		_spawn_ability_cost_numbers(attacker_idx)
-
-	# One resolved action covering every recipient, before _end_turn() nulls the
-	# actor and ability.
-	var logged: Array = []
-	for r: Combatant in recipients:
-		logged.append(log_target(r, before[r]))
-	_emit_action(_active, _selected_ability.ability_name, logged)
-
-	_end_turn()
-	_check_win_loss()
+	var me: Array[Combatant] = [_active]
+	_perform_player_turn(_selected_ability, me)
 
 
 func _begin_party_targeting() -> void:
@@ -647,7 +580,7 @@ func confirm_party_target(target: Combatant) -> void:
 		return
 	if _active == null or _selected_ability == null:
 		return
-	if not _active.pay_cost(_selected_ability):
+	if not _active.can_pay(_selected_ability):
 		_return_to_action_menu()
 		return
 	var living_party: Array[Combatant] = party.filter(
@@ -656,20 +589,7 @@ func confirm_party_target(target: Combatant) -> void:
 		_active, target, living_party, [])
 	if _target_all:
 		party_group_target_changed.emit(false)
-	var before: Dictionary = {}
-	for r: Combatant in recipients:
-		before[r] = r.current_hp
-	for r: Combatant in recipients:
-		_apply_nondamage_effects_to(r)
-		combatant_updated.emit(r)
-	combatant_updated.emit(_active)
-	_spawn_ability_cost_numbers(party.find(_active))
-	var logged: Array = []
-	for r: Combatant in recipients:
-		logged.append(log_target(r, before[r]))
-	_emit_action(_active, _selected_ability.ability_name, logged)
-	_end_turn()
-	_check_win_loss()
+	_perform_player_turn(_selected_ability, recipients)
 
 
 func _begin_enemy_targeting(action_name: String) -> void:
@@ -714,49 +634,13 @@ func confirm_enemy_target() -> void:
 	if _target_all:
 		enemy_group_target_changed.emit(false)
 
-	# Ability: unified recipient resolution (single, AoE, or switchable-expanded)
-	if _pending_action == "ability" and _active != null and _selected_ability != null:
-		var living: Array[Combatant] = enemies.filter(
-			func(e: Combatant) -> bool: return e.is_alive())
-		var recipients := resolve_recipients(_selected_ability.target_mode, _target_all,
-			_active, target, [], living)
-		_perform_ability_on(recipients)
-		return
-
-	# Attack: single-target lunge (attack never AoEs)
-	var damage: int = Combatant.calculate_damage(_active, target)
-	if damage > 0:
-		var attacker_idx: int = party.find(_active)
-		var attacker_sprite: Sprite2D = $PartyContainer.get_child(attacker_idx)
-		var target_sprite: Sprite2D = $EnemyContainer.get_child(_enemy_target_idx)
-		_state = BattleState.ANIMATING
-
-		var origin_x: float = attacker_sprite.position.x
-		var lunge_tween := create_tween()
-		lunge_tween.tween_property(attacker_sprite, "position:x",
-			origin_x - LUNGE_DISTANCE, LUNGE_DURATION)
-		await lunge_tween.finished
-
-		var hp_before: int = target.current_hp
-		target.take_damage(damage)
-		combatant_updated.emit(target)
-		_spawn_damage_number(damage, target_sprite)
-		_emit_action(_active, ATTACK_ACTION_NAME, [log_target(target, hp_before)])
-		_start_enemy_flash(target_sprite)
-
-		var return_tween := create_tween()
-		return_tween.tween_property(attacker_sprite, "position:x",
-			origin_x, LUNGE_RETURN_DUR)
-		await return_tween.finished
-
-		await get_tree().create_timer(FLASH_HOLD).timeout
-	else:
-		_state = BattleState.TICKING
-		# A zero-damage attack still resolved; log it with hp_before == hp_after.
-		_emit_action(_active, ATTACK_ACTION_NAME, [log_target(target, target.current_hp)])
-
-	_end_turn()
-	_check_win_loss()
+	var ability: Ability = _selected_ability \
+		if _pending_action == "ability" and _selected_ability != null else _active.attack
+	var living: Array[Combatant] = enemies.filter(
+		func(e: Combatant) -> bool: return e.is_alive())
+	var recipients := resolve_recipients(ability.target_mode, _target_all,
+		_active, target, [], living)
+	_perform_player_turn(ability, recipients)
 
 
 # Switchable ONE_* abilities expand to their matching ALL_* live during selection.
@@ -892,14 +776,14 @@ func _on_party_group_cursor(active: bool) -> void:
 # Spawns the ability's cost numbers above the caster. Each cost is drawn only
 # when non-zero, so a free ability shows nothing and a PP-only ability shows no
 # phantom HP 0.
-func _spawn_ability_cost_numbers(attacker_idx: int) -> void:
-	if attacker_idx < 0:
+func _spawn_ability_cost_numbers(actor: Combatant, ability: Ability) -> void:
+	var sprite := _sprite_of(actor)
+	if sprite == null:
 		return
-	var sprite: Node2D = $PartyContainer.get_child(attacker_idx)
-	if _selected_ability.pp_cost > 0:
-		_spawn_damage_number(-_selected_ability.pp_cost, sprite, PP_COST_COLOR)
-	if _selected_ability.hp_cost > 0:
-		_spawn_damage_number(-_selected_ability.hp_cost, sprite, HP_COST_COLOR)
+	if ability.pp_cost > 0:
+		_spawn_damage_number(-ability.pp_cost, sprite, PP_COST_COLOR)
+	if ability.hp_cost > 0:
+		_spawn_damage_number(-ability.hp_cost, sprite, HP_COST_COLOR)
 
 
 func _spawn_damage_number(amount: int, container: Node2D, color: Color = Color.WHITE) -> void:
@@ -915,13 +799,6 @@ func _spawn_damage_number(amount: int, container: Node2D, color: Color = Color.W
 		DAMAGE_NUMBER_SPAWN_OFFSET.y - DAMAGE_NUMBER_FLOAT_DIST, DAMAGE_NUMBER_DURATION)
 	tween.tween_property(label, "modulate:a", 0.0, DAMAGE_NUMBER_DURATION)
 	tween.finished.connect(label.queue_free)
-
-
-func _start_enemy_flash(sprite: Sprite2D) -> void:
-	var flash_tween := create_tween()
-	for _i in range(FLASH_PULSES):
-		flash_tween.tween_property(sprite, "modulate", OVERBRIGHT, FLASH_PULSE_HALF)
-		flash_tween.tween_property(sprite, "modulate", Color.WHITE, FLASH_PULSE_HALF)
 
 
 func _on_combatant_updated(combatant: Combatant) -> void:
