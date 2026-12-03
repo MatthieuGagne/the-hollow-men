@@ -9,6 +9,39 @@ func _reid() -> Combatant:
 	return _load("res://characters/reid.tres")
 
 
+func _captain_without_rally() -> Combatant:
+	var template := load("res://characters/enemies/block_captain.tres") as EnemyDefinition
+	var ai := BlockCaptainAI.new()
+	ai.mark = (template.ai as BlockCaptainAI).mark
+	var def := EnemyDefinition.new()
+	def.id = "test_captain_no_rally"
+	def.character_name = "Test Captain"
+	def.is_player_controlled = false
+	def.max_hp = 200
+	def.ai = ai
+	var c := Combatant.from_definition(def)
+	# The intentional misconfiguration must not print a second error line.
+	c.ai_state[BlockCaptainAI.RALLY_WARNED] = true
+	return c
+
+
+func test_status_name_is_empty_for_a_null_ability() -> void:
+	assert_eq(EnemyAI.status_name(null), "",
+		"a missing ability can never match anyone's status")
+
+
+func test_captain_without_rally_falls_through_to_mark_then_attack() -> void:
+	var captain := _captain_without_rally()
+	var allies: Array[Combatant] = [captain]
+	var party: Array[Combatant] = [_reid()]
+	var first := captain.ai.choose(captain, allies, party)
+	assert_eq(first.ability, (captain.ai as BlockCaptainAI).mark,
+		"a null rally must fall through to Mark Target, not loop or pass")
+	ActionResolver.resolve(first)
+	assert_eq(captain.ai.choose(captain, allies, party).ability, captain.attack,
+		"once marked, the captain attacks instead of re-issuing the missing rally")
+
+
 func _hp(group: Array[Combatant]) -> Array:
 	return group.map(func(c: Combatant) -> int: return c.current_hp)
 

@@ -1071,7 +1071,7 @@ flowchart TD
           <div class="item method"><span class="item-name">defense_reduction() → float</span><span class="item-desc"> — 20% of DEF/RES per Pressure stack, additive to 100%</span></div>
           <div class="item method"><span class="item-name">atb_fill_multiplier() → float</span><span class="item-desc"> — the single composition point for fill-rate modifiers (Reid's desperation)</span></div>
           <div class="item method"><span class="item-name">hp_ratio() / pp_ratio() / atb_ratio() / limit_ratio() → float</span><span class="item-desc"> — for UI bars</span></div>
-          <div class="item method"><span class="item-name">calculate_damage(attacker, defender) → int</span><span class="item-desc"> — static, STR vs DEF formula</span></div>
+          <div class="item method"><span class="item-name">attack → Ability</span><span class="item-desc"> — the basic attack is an Ability like any other; <code>ActionResolver.roll_damage(ability, user, target)</code> sums each <code>DamageEffect.compute()</code> over its effects and applies variance</span></div>
         </div>
       </div>
     </div>

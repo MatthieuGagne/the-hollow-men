@@ -23,8 +23,10 @@ static func random_living(group: Array[Combatant]) -> Combatant:
 
 
 ## effect_name of the first status `ability` applies, so AI checks read the
-## same data the ability writes.
+## same data the ability writes. "" means the ability cannot apply a status.
 static func status_name(ability: Ability) -> String:
+	if ability == null:
+		return ""
 	for effect in ability.effects:
 		if effect is ApplyStatusEffect and effect.status != null:
 			return effect.status.effect_name

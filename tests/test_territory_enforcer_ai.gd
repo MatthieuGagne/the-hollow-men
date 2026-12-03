@@ -1,30 +1,39 @@
 extends GutTest
 
-func _enforcer_vs(party_size: int) -> Array:
-	var enforcer := Combatant.from_definition(GameData.get_definition("territory_enforcer"))
-	var party: Array[Combatant] = []
+func _enforcer() -> Combatant:
+	return Combatant.from_definition(GameData.get_definition("territory_enforcer"))
+
+
+func _allies(enforcer: Combatant) -> Array[Combatant]:
+	var out: Array[Combatant] = [enforcer]
+	return out
+
+
+func _party(party_size: int) -> Array[Combatant]:
+	var out: Array[Combatant] = []
 	for _i in range(party_size):
-		party.append(Combatant.from_definition(GameData.get_definition("reid")))
-	var allies: Array[Combatant] = [enforcer]
-	return [enforcer, allies, party]
+		out.append(Combatant.from_definition(GameData.get_definition("reid")))
+	return out
 
 
 func test_outnumbered_enforcer_calls_backup_once() -> void:
-	var s := _enforcer_vs(2)
-	var enforcer: Combatant = s[0]
-	var action: BattleAction = enforcer.ai.choose(enforcer, s[1], s[2])
+	var enforcer := _enforcer()
+	var allies := _allies(enforcer)
+	var party := _party(2)
+	var action: BattleAction = enforcer.ai.choose(enforcer, allies, party)
 	assert_eq(action.ability.ability_name, "Summon Backup")
 	var out := ActionResolver.resolve(action)
 	assert_eq(out.summoned.size(), 1)
 	assert_eq(out.summoned[0].id, "block_captain", "id comes from the .tres SummonEffect")
-	assert_eq(enforcer.ai.choose(enforcer, s[1], s[2]).ability, enforcer.attack,
+	assert_eq(enforcer.ai.choose(enforcer, allies, party).ability, enforcer.attack,
 		"backup is called once per enforcer")
 
 
 func test_enforcer_attacks_when_not_outnumbered() -> void:
-	var s := _enforcer_vs(1)
-	var enforcer: Combatant = s[0]
-	assert_eq(enforcer.ai.choose(enforcer, s[1], s[2]).ability, enforcer.attack)
+	var enforcer := _enforcer()
+	var allies := _allies(enforcer)
+	var party := _party(1)
+	assert_eq(enforcer.ai.choose(enforcer, allies, party).ability, enforcer.attack)
 
 
 func test_enforcer_summon_id_not_in_script() -> void:

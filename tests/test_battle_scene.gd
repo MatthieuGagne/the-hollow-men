@@ -1116,6 +1116,47 @@ func test_ability_cost_failure_at_confirmation_keeps_the_turn() -> void:
 		"the unaffordable row must visibly grey")
 
 
+func _make_scene_with_switch_caster() -> BattleScene:
+	PartyManager._permanent_members.clear()
+	PartyManager._temporary_members.clear()
+	BattleContext.configure("shade,shade")
+	PartyManager._permanent_members.append(
+		Combatant.from_definition(load("res://tests/fixtures/test_switch_caster.tres")))
+	var s: BattleScene = load("res://scenes/battle/BattleScene.tscn").instantiate()
+	add_child_autofree(s)
+	return s
+
+
+func test_failed_ability_cost_cannot_let_the_basic_attack_expand_to_all() -> void:
+	var s := _make_scene_with_switch_caster()
+	var caster: Combatant = s.party[0]
+	caster.current_pp = 4             # exactly affordable when the menu opens
+	s._begin_player_turn(caster)
+	s._action_menu._selected_idx = 1  # row 1 = Arc Bolt (switchable, ONE_ENEMY)
+	s.execute_action("ability")
+	assert_eq(s._state, s.BattleState.SELECTING_ENEMY,
+		"fixture requires the switchable ability's target cursor")
+	caster.current_pp = 0             # an enemy drains PP before confirmation
+	s.confirm_enemy_target()
+	assert_eq(s._state, s.BattleState.AWAITING_INPUT,
+		"a failed cost check must return to the menu, not end the turn")
+
+	var hp_before: Array[int] = []
+	for e: Combatant in s.enemies:
+		hp_before.append(e.current_hp)
+	s.execute_action("attack")
+	s.expand_target_to_all()          # must be a no-op: Attack is not switchable
+	s.confirm_enemy_target()
+	await wait_for_signal(s.player_turn_ended, 2.0)
+
+	var damaged: int = 0
+	for i in range(s.enemies.size()):
+		if s.enemies[i].current_hp < hp_before[i]:
+			damaged += 1
+	assert_eq(damaged, 1,
+		"a stale switchable selection must not let the basic attack hit every enemy")
+
+
 func test_self_ability_cost_failure_keeps_the_turn() -> void:
 	var s := _make_scene_with_self_hp_cost()
 	var caster: Combatant = s.party[0]

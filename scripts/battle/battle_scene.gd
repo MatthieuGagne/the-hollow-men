@@ -517,6 +517,7 @@ func execute_action(action_name: String) -> void:
 # recomputed against current HP/PP instead of consuming the combatant's ATB.
 func _return_to_action_menu() -> void:
 	_target_all = false
+	_selected_ability = null
 	_clear_target_cursors()
 	_state = BattleState.AWAITING_INPUT
 	_action_menu.setup(_active)
