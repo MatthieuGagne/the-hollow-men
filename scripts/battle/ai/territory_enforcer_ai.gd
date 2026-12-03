@@ -1,20 +1,17 @@
 class_name TerritoryEnforcerAI
 extends EnemyAI
 
+## Outnumbered and not yet reinforced: Call Backup (a SELF SummonEffect
+## ability). Otherwise the basic attack.
+@export var call_backup: Ability
 
-func resolve_action(combatant: Combatant, party: Array[Combatant], enemies: Array[Combatant], add_enemy_fn: Callable) -> Dictionary:
-	var living_enemies := enemies.filter(func(e: Combatant) -> bool: return e.is_alive())
-	var living_party := party.filter(func(p: Combatant) -> bool: return p.is_alive())
-	if living_enemies.size() < living_party.size() and not combatant.ai_state.get("backup_called", false):
-		var summon := combatant.summon
-		if summon != null:
-			var backup := summon.make_summon()
-			if backup != null:
-				combatant.ai_state["backup_called"] = true
-				add_enemy_fn.call(backup)
-				return {"action": "summon", "label": "Summon Backup"}
-		return {}
-	if living_party.is_empty():
-		return {}
-	var target: Combatant = living_party[randi() % living_party.size()]
-	return EnemyAI.attack_result(target, attack_damage(combatant, target))
+const BACKUP_CALLED: String = "backup_called"
+
+
+func choose(actor: Combatant, allies: Array[Combatant], opponents: Array[Combatant]) -> BattleAction:
+	if call_backup != null and not actor.ai_state.get(BACKUP_CALLED, false) \
+			and living(allies).size() < living(opponents).size():
+		actor.ai_state[BACKUP_CALLED] = true
+		var me: Array[Combatant] = [actor]
+		return BattleAction.new(actor, call_backup, me)
+	return super.choose(actor, allies, opponents)

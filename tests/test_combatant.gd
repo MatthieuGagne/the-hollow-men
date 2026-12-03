@@ -71,12 +71,12 @@ func test_tick_atb_proportional_to_spd() -> void:
 	assert_gt(fast.atb, slow.atb)
 
 
-func test_calculate_damage_within_expected_range() -> void:
+func test_attack_damage_within_expected_range() -> void:
 	# STR 45 vs DEF 15, K=40 → round(45*40/55)=33 → floor(33 * [0.9,1.1]) → [29,36]
 	var attacker := _make_combatant_with_stats(45, 0)
 	var target := _make_combatant_with_stats(0, 15)
 	for _i in range(200):
-		var dmg := Combatant.calculate_damage(attacker, target)
+		var dmg := ActionResolver.roll_damage(attacker.attack, attacker, target)
 		assert_gte(dmg, 29, "damage below minimum expected")
 		assert_lte(dmg, 36, "damage above maximum expected")
 
@@ -100,11 +100,11 @@ func test_mitigate_treats_negative_defense_as_zero() -> void:
 		"debuffs below 0 must not divide by zero or exceed the raw stat")
 
 
-func test_calculate_damage_minimum_one() -> void:
+func test_attack_damage_minimum_one() -> void:
 	var attacker := _make_combatant_with_stats(5, 0)
 	var target := _make_combatant_with_stats(0, 100)
 	for _i in range(50):
-		var dmg := Combatant.calculate_damage(attacker, target)
+		var dmg := ActionResolver.roll_damage(attacker.attack, attacker, target)
 		assert_gte(dmg, 1, "damage must never be below 1")
 
 
@@ -411,7 +411,7 @@ func test_get_effective_stat_clamps_at_zero() -> void:
 	assert_eq(c.get_effective_stat(StatusEffect.StatAxis.DEF), 0, "effective stat must clamp at 0")
 
 
-func test_take_damage_clears_mark_target() -> void:
+func test_take_damage_alone_keeps_mark_target() -> void:
 	var c := _make_combatant(100)
 	var effect := StatusEffect.new()
 	effect.effect_name = "mark_target"
@@ -419,24 +419,11 @@ func test_take_damage_clears_mark_target() -> void:
 	effect.modifier = -6
 	effect.duration = 99
 	c.apply_effect(effect)
-	assert_eq(c.active_effects.size(), 1)
 	c.take_damage(10)
-	assert_eq(c.active_effects.size(), 0, "mark_target must be cleared on first hit")
+	assert_eq(c.active_effects.size(), 1, "only a DamageEffect hit spends the mark (ActionResolver)")
 
 
-func test_take_damage_does_not_clear_other_effects() -> void:
-	var c := _make_combatant(100)
-	var effect := StatusEffect.new()
-	effect.effect_name = "hold_the_line"
-	effect.stat = StatusEffect.StatAxis.DEF
-	effect.modifier = 8
-	effect.duration = 2
-	c.apply_effect(effect)
-	c.take_damage(10)
-	assert_eq(c.active_effects.size(), 1, "take_damage must not clear non-mark_target effects")
-
-
-func test_calculate_damage_uses_effective_stats() -> void:
+func test_attack_damage_uses_effective_stats() -> void:
 	var ad := CombatantDefinition.new()
 	ad.str_stat = 40
 	var attacker := Combatant.from_definition(ad)
@@ -451,12 +438,12 @@ func test_calculate_damage_uses_effective_stats() -> void:
 	target.apply_effect(buff)
 	# Effective DEF 30 → round(40*40/70)=23 → [20,25]
 	for _i in range(100):
-		var dmg := Combatant.calculate_damage(attacker, target)
+		var dmg := ActionResolver.roll_damage(attacker.attack, attacker, target)
 		assert_gte(dmg, 20, "buffed DEF must reduce incoming damage (min)")
 		assert_lte(dmg, 25, "buffed DEF must reduce incoming damage (max)")
 
 
-func test_calculate_damage_mark_target_increases_damage() -> void:
+func test_attack_damage_mark_target_increases_damage() -> void:
 	var ad := CombatantDefinition.new()
 	ad.str_stat = 40
 	var attacker := Combatant.from_definition(ad)
@@ -471,7 +458,7 @@ func test_calculate_damage_mark_target_increases_damage() -> void:
 	target.apply_effect(debuff)
 	# Effective DEF 4 → round(40*40/44)=36 → [32,39]
 	for _i in range(100):
-		var dmg := Combatant.calculate_damage(attacker, target)
+		var dmg := ActionResolver.roll_damage(attacker.attack, attacker, target)
 		assert_gte(dmg, 32, "marked DEF must increase incoming damage (min)")
 		assert_lte(dmg, 39, "marked DEF must increase incoming damage (max)")
 
@@ -893,8 +880,7 @@ func test_pressure_composes_multiplicatively_with_a_def_debuff() -> void:
 func test_pressure_applied_to_a_target_raises_every_attackers_damage() -> void:
 	var unpressured := _make_combatant_with_stats(0, 30, 0, 30)
 	var pressured := _make_combatant_with_stats(0, 30, 0, 30)
-	var pressure := PressureEffect.new()
-	pressure.resolve(pressured)
+	pressured.add_pressure(1)
 	assert_eq(pressured.pressure, 1, "fixture requires one stack of Pressure")
 
 	var physical := DamageEffect.new()

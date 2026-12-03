@@ -52,6 +52,7 @@ Use this template for any task that creates or modifies GDScript logic:
 
 **Depends on:** none   ← or "Task N, Task M"
 **Parallelizable with:** none   ← or "Task N, Task M"
+**Skills:** godot-gdscript, godot-gdscript-headless-testing, test-driven-development   ← plus domain skills from the Skill Map
 
 **Step 1: Write the failing GUT test**
 
@@ -107,6 +108,7 @@ Use this template for tasks that do NOT involve GDScript logic (scenes, docs, as
 
 **Depends on:** none   ← or "Task N, Task M"
 **Parallelizable with:** none   ← or "Task N, Task M"
+**Skills:** [skills from the Skill Map for what this task touches]
 
 **Step 1: Write the content**
 
@@ -158,6 +160,7 @@ Run this before offering the execution handoff. Fix any failures before proceedi
 | 3 | **Parallel annotations justified** | Every task has `**Depends on:**` and `**Parallelizable with:**` filled in. Any `**Parallelizable with:** none` MUST be followed by a one-sentence justification. An unjustified `none` is a plan defect. |
 | 4 | **Parallel Execution Groups tables present** | Every batch that precedes a Smoketest Checkpoint has a `#### Parallel Execution Groups` table |
 | 5 | **No implementation details leaked from brainstorming** | Plan contains file paths and task steps, not design narrative or requirement rationale (those belong in the GitHub issue) |
+| 6 | **Skills declared** | Every task has a `**Skills:**` line consistent with the Skill Map in `SKILL.md` |
 
 **Failure handling:**
 - Checks #1, #2, #4, #5 fail → fix the plan now and re-run the checklist from the top.

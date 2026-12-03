@@ -91,11 +91,19 @@ var abilities: Array[Ability]:
 		var cd := _char_def()
 		return cd.abilities if cd != null else ([] as Array[Ability])
 
+const DEFAULT_ATTACK_PATH: String = "res://characters/abilities/attack.tres"
+static var _default_attack: Ability = null
+
+var attack: Ability:
+	get:
+		if def.attack != null:
+			return def.attack
+		if _default_attack == null:
+			_default_attack = load(DEFAULT_ATTACK_PATH)
+		return _default_attack
+
 var ai: EnemyAI:
 	get: return (def as EnemyDefinition).ai if def is EnemyDefinition else null
-
-var summon: SummonEffect:
-	get: return (def as EnemyDefinition).summon if def is EnemyDefinition else null
 
 var xp_reward: int:
 	get: return (def as EnemyDefinition).xp_reward if def is EnemyDefinition else 0
@@ -155,6 +163,12 @@ func apply_effect(effect: StatusEffect) -> void:
 			existing.duration = effect.duration
 			return
 	active_effects.append(effect)
+
+
+func remove_effect(effect_name: String) -> void:
+	for i in range(active_effects.size() - 1, -1, -1):
+		if active_effects[i].effect_name == effect_name:
+			active_effects.remove_at(i)
 
 
 func add_pressure(stacks: int) -> void:
@@ -252,11 +266,6 @@ func is_limit_ready() -> bool:
 
 
 func take_damage(amount: int) -> void:
-	var i := active_effects.size() - 1
-	while i >= 0:
-		if active_effects[i].effect_name == "mark_target":
-			active_effects.remove_at(i)
-		i -= 1
 	current_hp = maxi(current_hp - amount, 0)
 	var ratio: float = float(amount) / float(max_hp)
 	limit_gauge = minf(limit_gauge + ratio * LIMIT_MAX, limit_cap())
@@ -327,9 +336,3 @@ const DEFENSE_K: int = 40
 # Negative defence (debuffs past zero) counts as zero.
 static func mitigate(atk: int, defense: int) -> int:
 	return roundi(float(atk) * DEFENSE_K / (DEFENSE_K + maxi(defense, 0)))
-
-
-static func calculate_damage(attacker: Combatant, target: Combatant) -> int:
-	var atk := attacker.get_effective_stat(StatusEffect.StatAxis.STR)
-	var def_ := target.get_effective_stat(StatusEffect.StatAxis.DEF)
-	return apply_damage_variance(mitigate(atk, def_))

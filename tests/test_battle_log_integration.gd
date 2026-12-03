@@ -62,7 +62,7 @@ func test_arena_battle_writes_one_log_with_header_and_footer() -> void:
 	var scene: BattleScene = BATTLE.instantiate()
 	add_child_autofree(scene)
 	await wait_frames(2)
-	scene._enemy_attack_without_interrupting(scene.enemies[0])
+	scene._enemy_free_action(scene.enemies[0])
 	await wait_frames(2)
 	# Drop only the victory transition; the log flush is a separate listener.
 	scene.battle_ended.disconnect(scene._on_battle_ended)

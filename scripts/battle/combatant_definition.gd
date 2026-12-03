@@ -17,5 +17,8 @@ enum SigilType { NONE, BUREAU, JAILBROKEN }
 
 @export var sigil_type: SigilType = SigilType.NONE
 
+## Basic attack. Null uses the shared characters/abilities/attack.tres.
+@export var attack: Ability = null
+
 @export var sprite_path: String = ""
 @export var sprite_vframes: int = 1
