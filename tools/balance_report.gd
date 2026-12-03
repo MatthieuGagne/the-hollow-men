@@ -1,9 +1,8 @@
 extends SceneTree
 
 ## Balance table: per party member and level, hits-to-kill and hits-survived
-## against every enemy, using the live formulas (Combatant.mitigate for party
-## attacks, EnemyAI.base_damage for enemy attacks incl. boss power/piercing;
-## variance ignored, 1-damage minimum) and live .tres data. Run headless, with $g the
+## against every enemy, using the live formulas (each side's attack Ability via
+## Ability.expected_damage; variance ignored, 1-damage minimum) and live .tres data. Run headless, with $g the
 ## Godot binary resolved by scripts/godot_path.ps1:
 ##   "$g" --headless -s res://tools/balance_report.gd
 
@@ -34,16 +33,19 @@ func _initialize() -> void:
 			header += " %-12s|" % e.id.left(12)
 		print(header)
 		for lv in LEVELS:
+			var member := Combatant.from_definition(c)
+			member.set_level(lv)
 			var hp := Progression.grown_stat(c.max_hp, c.hp_growth, lv)
 			var str_ := Progression.grown_stat(c.str_stat, c.str_growth, lv)
 			var def_ := Progression.grown_stat(c.def_stat, c.def_growth, lv)
 			var psy := Progression.grown_stat(c.psy_stat, c.psy_growth, lv)
 			var row := "%4d | %4d %4d %3d %3d |" % [lv, hp, str_, def_, psy]
 			for e in enemies:
+				var enemy := Combatant.from_definition(e)
 				var phys := maxi(1, Combatant.mitigate(str_, e.def_stat))
 				var psych := maxi(1, Combatant.mitigate(psy, e.res_stat))
 				var kill := ceili(float(e.max_hp) / maxi(phys, psych))
-				var taken := maxi(1, e.ai.base_damage(e.str_stat, def_))
+				var taken := maxi(1, enemy.attack.expected_damage(enemy, member))
 				var survive := ceili(float(hp) / taken)
 				var mark := "*" if taken == 1 else " "
 				row += " %3d / %4d%s |" % [kill, survive, mark]

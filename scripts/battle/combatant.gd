@@ -266,11 +266,6 @@ func is_limit_ready() -> bool:
 
 
 func take_damage(amount: int) -> void:
-	var i := active_effects.size() - 1
-	while i >= 0:
-		if active_effects[i].effect_name == "mark_target":
-			active_effects.remove_at(i)
-		i -= 1
 	current_hp = maxi(current_hp - amount, 0)
 	var ratio: float = float(amount) / float(max_hp)
 	limit_gauge = minf(limit_gauge + ratio * LIMIT_MAX, limit_cap())
@@ -341,9 +336,3 @@ const DEFENSE_K: int = 40
 # Negative defence (debuffs past zero) counts as zero.
 static func mitigate(atk: int, defense: int) -> int:
 	return roundi(float(atk) * DEFENSE_K / (DEFENSE_K + maxi(defense, 0)))
-
-
-static func calculate_damage(attacker: Combatant, target: Combatant) -> int:
-	var atk := attacker.get_effective_stat(StatusEffect.StatAxis.STR)
-	var def_ := target.get_effective_stat(StatusEffect.StatAxis.DEF)
-	return apply_damage_variance(mitigate(atk, def_))

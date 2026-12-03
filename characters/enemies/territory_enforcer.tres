@@ -18,7 +18,6 @@ effects = Array[AbilityEffect]([SubResource("summon_backup")])
 
 [sub_resource type="Resource" id="ai_enforcer"]
 script = ExtResource("2_enforcer_ai")
-power = 1.5
 call_backup = SubResource("ability_summon_backup")
 
 [sub_resource type="Resource" id="damage_shakedown"]

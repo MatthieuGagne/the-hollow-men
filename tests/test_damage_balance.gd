@@ -23,8 +23,11 @@ func test_no_enemy_reaches_the_damage_floor_at_any_level() -> void:
 		var c: CharacterDefinition = load("res://characters/%s.tres" % id)
 		for lv in LEVELS:
 			var def_ := Progression.grown_stat(c.def_stat, c.def_growth, lv)
+			var member := Combatant.from_definition(c)
+			member.set_level(lv)
 			for e in enemies:
-				assert_gt(e.ai.base_damage(e.str_stat, def_), 1,
+				var enemy := Combatant.from_definition(e)
+				assert_gt(enemy.attack.expected_damage(enemy, member), 1,
 					"%s STR %d vs %s DEF %d at Lv %d hits the floor" % [e.id, e.str_stat, id, def_, lv])
 
 

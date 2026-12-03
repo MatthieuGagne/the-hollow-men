@@ -108,8 +108,6 @@ func test_rerouted_drain_keeps_the_mark() -> void:
 	var drain := DrainEffect.new()
 	drain.amount = 15
 	_act(a, _ability([drain]), b)
-	pending("enabled in Task 6")
-	return
 	assert_eq(b.active_effects.size(), 1, "drain ignores DEF, so it must not spend the mark (#183)")
 
 

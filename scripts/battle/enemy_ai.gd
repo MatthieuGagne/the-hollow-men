@@ -1,28 +1,6 @@
 class_name EnemyAI
 extends Resource
 
-## Multiplier on the attack's mitigated (or piercing) base. 1.0 for ordinary
-## enemies; bosses author theirs in their .tres (#199).
-@export var power: float = 1.0
-## When true the attack ignores DEF entirely (a deliberate boss hit).
-@export var pierces_defense: bool = false
-
-
-## Deterministic attack base, no variance: STR through Combatant.mitigate
-## unless the attack pierces, then scaled by power. Shared with the balance
-## report so it always shows what enemies really deal.
-func base_damage(atk: int, defense: int) -> int:
-	var base: int = atk if pierces_defense else Combatant.mitigate(atk, defense)
-	return roundi(base * power)
-
-
-## Rolled attack damage against `target` — the only damage rule an AI uses.
-func attack_damage(attacker: Combatant, target: Combatant) -> int:
-	return Combatant.apply_damage_variance(base_damage(
-		attacker.get_effective_stat(StatusEffect.StatAxis.STR),
-		target.get_effective_stat(StatusEffect.StatAxis.DEF)))
-
-
 ## Decide step only: what this enemy does this turn. Never mutates a combatant
 ## except the actor's own ai_state bookkeeping. Null passes the turn.
 func choose(actor: Combatant, allies: Array[Combatant], opponents: Array[Combatant]) -> BattleAction:

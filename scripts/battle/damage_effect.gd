@@ -17,7 +17,7 @@ enum Kind { PHYSICAL, PIERCING, PSYCHIC }
 # Base damage amplified by Pressure, capped additively at
 # Combatant.MAX_DAMAGE_AMPLIFICATION so no single source can exceed +100%.
 func compute(user: Combatant, target: Combatant) -> int:
-	var base: float = float(_base_damage(user, target))
+	var base: float = float(_unscaled_damage(user, target))
 	if not is_equal_approx(power, 1.0):
 		base *= power
 	if is_equal_approx(pressure_scaling, 0.0) or target.pressure <= 0:
@@ -29,7 +29,7 @@ func compute(user: Combatant, target: Combatant) -> int:
 
 # Deterministic base magnitude (pure; no RNG). Variance is applied separately
 # by Combatant.apply_damage_variance at resolution time.
-func _base_damage(user: Combatant, target: Combatant) -> int:
+func _unscaled_damage(user: Combatant, target: Combatant) -> int:
 	match kind:
 		Kind.PHYSICAL:
 			return Combatant.mitigate(user.get_effective_stat(StatusEffect.StatAxis.STR),

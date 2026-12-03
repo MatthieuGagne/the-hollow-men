@@ -7,8 +7,6 @@
 
 [sub_resource type="Resource" id="ai_sec_captain"]
 script = ExtResource("2_captain_ai")
-power = 2.0
-pierces_defense = true
 
 [sub_resource type="Resource" id="damage_override"]
 script = ExtResource("4_damage")
