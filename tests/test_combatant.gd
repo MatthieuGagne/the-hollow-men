@@ -938,3 +938,28 @@ func test_reset_runtime_state_clears_persisting_effects_too() -> void:
 	c.apply_effect(_make_effect("Scarred", true))
 	c.reset_runtime_state()
 	assert_eq(c.active_effects.size(), 0)
+
+
+func test_verb_name_comes_from_the_character_definition() -> void:
+	var d := CharacterDefinition.new()
+	d.verb_name = "Pressure"
+	assert_eq(Combatant.from_definition(d).verb_name, "Pressure")
+
+
+func test_verb_name_is_empty_for_an_enemy() -> void:
+	var c := Combatant.from_definition(CombatantDefinition.new())
+	assert_eq(c.verb_name, "", "enemies have no verb")
+
+
+func test_party_verbs_are_final_names() -> void:
+	var expected := {"reid": "Pressure", "iris": "Steal", "margot": "Overdraw", "karim": "Loadout"}
+	for id: String in expected:
+		var d: CharacterDefinition = load("res://characters/%s.tres" % id)
+		assert_eq(d.verb_name, expected[id], "%s verb" % id)
+
+
+func test_cancel_action_is_bound_to_q() -> void:
+	assert_true(InputMap.has_action("cancel"))
+	var keys := InputMap.action_get_events("cancel").filter(
+		func(e: InputEvent) -> bool: return e is InputEventKey and e.physical_keycode == KEY_Q)
+	assert_eq(keys.size(), 1, "cancel must be bound to Q")

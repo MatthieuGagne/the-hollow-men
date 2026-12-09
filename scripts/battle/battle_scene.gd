@@ -33,9 +33,6 @@ const DAMAGE_NUMBER_SPAWN_OFFSET: Vector2 = Vector2(0.0, -20.0)
 const DAMAGE_NUMBER_FLOAT_DIST:   float   = 20.0
 const DAMAGE_NUMBER_DURATION:     float   = 1.0
 const SKIP_COOLDOWN:              float   = 2.0
-const PP_COST_COLOR := Color(0.55, 0.20, 0.85)
-# HP paid for abilities reads as damage taken — the same white numbers.
-const HP_COST_COLOR := Color.WHITE
 const LUNGE_DISTANCE:      float = 20.0
 const LUNGE_DURATION:      float = 0.1
 const LUNGE_RETURN_DUR:    float = 0.15
@@ -782,9 +779,9 @@ func _spawn_ability_cost_numbers(actor: Combatant, ability: Ability) -> void:
 	if sprite == null:
 		return
 	if ability.pp_cost > 0:
-		_spawn_damage_number(-ability.pp_cost, sprite, PP_COST_COLOR)
+		_spawn_damage_number(-ability.pp_cost, sprite, CostColors.PP)
 	if ability.hp_cost > 0:
-		_spawn_damage_number(-ability.hp_cost, sprite, HP_COST_COLOR)
+		_spawn_damage_number(-ability.hp_cost, sprite, CostColors.HP)
 
 
 func _spawn_damage_number(amount: int, container: Node2D, color: Color = Color.WHITE) -> void:

@@ -31,6 +31,7 @@ sigil_type = 0
 sprite_path = "res://assets/sprites/characters/margot.png"
 sprite_vframes = 8
 abilities = Array[Ability]([SubResource("ability_margot")])
+verb_name = "Overdraw"
 hp_growth = 24
 pp_growth = 9
 str_growth = 2
