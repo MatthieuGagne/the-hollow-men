@@ -963,3 +963,43 @@ func test_cancel_action_is_bound_to_q() -> void:
 	var keys := InputMap.action_get_events("cancel").filter(
 		func(e: InputEvent) -> bool: return e is InputEventKey and e.physical_keycode == KEY_Q)
 	assert_eq(keys.size(), 1, "cancel must be bound to Q")
+
+
+func test_consume_atb_defaults_to_empty() -> void:
+	var c := Combatant.from_definition(CharacterDefinition.new())
+	c.atb = Combatant.ATB_MAX
+	c.consume_atb()
+	assert_almost_eq(c.atb, 0.0, 0.001)
+
+
+func test_consume_atb_leaves_a_fraction_of_the_gauge() -> void:
+	var c := Combatant.from_definition(CharacterDefinition.new())
+	c.atb = Combatant.ATB_MAX
+	c.consume_atb(0.3)
+	assert_almost_eq(c.atb, Combatant.ATB_MAX * 0.3, 0.001)
+
+
+func test_negative_atb_after_delays_the_next_turn() -> void:
+	var d := CharacterDefinition.new()
+	d.max_hp = 100
+	d.spd_stat = 10
+	var normal := Combatant.from_definition(d)
+	var penalised := Combatant.from_definition(d)
+	normal.consume_atb(0.0)
+	penalised.consume_atb(-0.5)
+	assert_almost_eq(penalised.atb, -Combatant.ATB_MAX * 0.5, 0.001, "gauge starts below empty")
+	var ticks_normal := 0
+	while not normal.atb_full():
+		normal.tick_atb(0.1)
+		ticks_normal += 1
+		if ticks_normal > 10000:
+			fail_test("ATB never filled — a zero fill rate would hang the suite")
+			break
+	var ticks_penalised := 0
+	while not penalised.atb_full():
+		penalised.tick_atb(0.1)
+		ticks_penalised += 1
+		if ticks_penalised > 10000:
+			fail_test("ATB never filled — a zero fill rate would hang the suite")
+			break
+	assert_gt(ticks_penalised, ticks_normal, "a negative gauge takes longer to fill")

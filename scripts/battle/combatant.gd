@@ -246,8 +246,8 @@ func atb_full() -> bool:
 	return atb >= ATB_MAX
 
 
-func consume_atb() -> void:
-	atb = 0.0
+func consume_atb(atb_after: float = 0.0) -> void:
+	atb = ATB_MAX * atb_after
 
 
 func is_dead() -> bool:
