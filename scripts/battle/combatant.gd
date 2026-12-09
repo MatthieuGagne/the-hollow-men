@@ -91,6 +91,11 @@ var abilities: Array[Ability]:
 		var cd := _char_def()
 		return cd.abilities if cd != null else ([] as Array[Ability])
 
+var verb_name: String:
+	get:
+		var cd := _char_def()
+		return cd.verb_name if cd != null else ""
+
 const DEFAULT_ATTACK_PATH: String = "res://characters/abilities/attack.tres"
 static var _default_attack: Ability = null
 

@@ -33,9 +33,6 @@ const DAMAGE_NUMBER_SPAWN_OFFSET: Vector2 = Vector2(0.0, -20.0)
 const DAMAGE_NUMBER_FLOAT_DIST:   float   = 20.0
 const DAMAGE_NUMBER_DURATION:     float   = 1.0
 const SKIP_COOLDOWN:              float   = 2.0
-const PP_COST_COLOR := Color(0.55, 0.20, 0.85)
-# HP paid for abilities reads as damage taken — the same white numbers.
-const HP_COST_COLOR := Color.WHITE
 const LUNGE_DISTANCE:      float = 20.0
 const LUNGE_DURATION:      float = 0.1
 const LUNGE_RETURN_DUR:    float = 0.15
@@ -322,6 +319,8 @@ func _process(delta: float) -> void:
 				if _state == BattleState.ENDED:
 					return
 				if _active != null and _active.is_dead():
+					_action_menu.hide()
+					_close_target_selection()
 					_end_turn()
 				return
 
@@ -346,6 +345,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("move_left"):
 			collapse_target_to_single()
 			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("cancel"):
+			cancel_targeting()
+			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("interact"):
 			confirm_party_target(party[_party_target_idx])
 			get_viewport().set_input_as_handled()
@@ -362,6 +364,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("move_right"):
 			collapse_target_to_single()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("cancel"):
+			cancel_targeting()
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("interact"):
 			confirm_enemy_target()
@@ -513,15 +518,35 @@ func execute_action(action_name: String) -> void:
 
 # The menu caches affordability at setup(), but enemies keep attacking while the
 # menu or the target cursor is open, so HP/PP can fall before confirmation. A
-# failed cost check is not a spent turn: restore the picker with affordability
-# recomputed against current HP/PP instead of consuming the combatant's ATB.
+# failed cost check is not a spent turn: the picker resumes in place (same level
+# and cursor) with affordability recomputed, instead of consuming the ATB.
 func _return_to_action_menu() -> void:
+	_close_target_selection()
+	_state = BattleState.AWAITING_INPUT
+	_action_menu.resume()
+	_action_menu.show()
+
+
+## Q while choosing a target: drop the pending action and reopen the menu where
+## it came from. No cost is paid and the turn stays with the player.
+func cancel_targeting() -> void:
+	if _state != BattleState.SELECTING_ENEMY and _state != BattleState.SELECTING_ALLY:
+		return
+	_close_target_selection()
+	_pending_action = ""
+	_state = BattleState.AWAITING_INPUT
+	_action_menu.resume()
+	_action_menu.show()
+
+
+## Clears every target highlight, single or group, on both sides.
+func _close_target_selection() -> void:
+	if _target_all:
+		enemy_group_target_changed.emit(false)
+		party_group_target_changed.emit(false)
 	_target_all = false
 	_selected_ability = null
 	_clear_target_cursors()
-	_state = BattleState.AWAITING_INPUT
-	_action_menu.setup(_active)
-	_action_menu.show()
 
 
 ## A party member's chosen action. A failed cost check is not a spent turn:
@@ -782,9 +807,9 @@ func _spawn_ability_cost_numbers(actor: Combatant, ability: Ability) -> void:
 	if sprite == null:
 		return
 	if ability.pp_cost > 0:
-		_spawn_damage_number(-ability.pp_cost, sprite, PP_COST_COLOR)
+		_spawn_damage_number(-ability.pp_cost, sprite, CostColors.PP)
 	if ability.hp_cost > 0:
-		_spawn_damage_number(-ability.hp_cost, sprite, HP_COST_COLOR)
+		_spawn_damage_number(-ability.hp_cost, sprite, CostColors.HP)
 
 
 func _spawn_damage_number(amount: int, container: Node2D, color: Color = Color.WHITE) -> void:
@@ -837,6 +862,7 @@ func _restart_scenario(scenario: ArenaScenario) -> void:
 
 func _on_battle_ended(victory: bool) -> void:
 	_action_menu.hide()
+	_close_target_selection()
 	if victory:
 		# Every enemy is dead on victory; sum their bounties.
 		var total_xp: int = 0

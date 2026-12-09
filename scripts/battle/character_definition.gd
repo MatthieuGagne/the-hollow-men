@@ -3,6 +3,9 @@ extends CombatantDefinition
 
 @export var abilities: Array[Ability] = []
 
+# The signature command on the top level of the battle menu (Pressure, Steal…).
+@export var verb_name: String = ""
+
 # Per-level stat growth. Effective stat = base + growth * (level - 1); the .tres
 # base values are the level-1 stats. Default 0 keeps level-1 behavior unchanged.
 @export var hp_growth: int = 0

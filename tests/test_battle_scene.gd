@@ -16,6 +16,14 @@ func before_each() -> void:
 	add_child_autofree(_scene)
 
 
+## Put the action menu's cursor on abilities[index] in the open list.
+func _pick_ability(scene: BattleScene, index: int) -> void:
+	var m: ActionMenu = scene._action_menu
+	m.navigate(1)
+	m.confirm()
+	m.navigate(index)
+
+
 func test_battle_context_return_scene_defaults_to_empty() -> void:
 	assert_eq(BattleContext.return_scene, "", "return_scene should default to empty string")
 
@@ -1027,7 +1035,7 @@ func test_execute_action_ability_uses_the_menu_selected_row() -> void:
 	d.abilities = [a1, a2] as Array[Ability]
 	var c := Combatant.from_definition(d)
 	_scene._begin_player_turn(c)
-	_scene._action_menu._selected_idx = 2  # row 2 = abilities[1]
+	_pick_ability(_scene, 1)
 
 	_scene.execute_action("ability")
 	assert_not_null(_scene._selected_ability,
@@ -1090,9 +1098,9 @@ func test_ability_cost_failure_at_confirmation_keeps_the_turn() -> void:
 	reid.current_hp = 20          # Heavy Blow (12 HP) is affordable at setup
 	reid.atb = Combatant.ATB_MAX
 	_scene._begin_player_turn(reid)
-	assert_true(_scene._action_menu._row_affordable[3],
+	assert_true(_scene._action_menu._affordable[2],
 		"fixture requires Heavy Blow to render affordable when the menu opens")
-	_scene._action_menu._selected_idx = 3   # row 3 = abilities[2] = Heavy Blow
+	_pick_ability(_scene, 2)   # abilities[2] = Heavy Blow
 
 	# An enemy attack lands while the menu is up: HP falls below the cost AFTER
 	# setup() cached affordability but BEFORE confirmation.
@@ -1110,9 +1118,11 @@ func test_ability_cost_failure_at_confirmation_keeps_the_turn() -> void:
 	assert_eq(shade.current_hp, shade_hp_before,
 		"nothing may resolve when the cost cannot be paid")
 	assert_true(_scene._action_menu.visible, "the action menu must come back")
-	assert_false(_scene._action_menu._row_affordable[3],
+	assert_eq(_scene._action_menu._level, ActionMenu.Level.LIST,
+		"back in the list on the failed ability")
+	assert_false(_scene._action_menu._affordable[2],
 		"Heavy Blow's row must be re-evaluated against current HP")
-	assert_almost_eq(_scene._action_menu._rows[3].modulate.a, ActionMenu.GREY_ALPHA, 0.001,
+	assert_almost_eq(_scene._action_menu._list_rows[2].modulate.a, ActionMenu.GREY_ALPHA, 0.001,
 		"the unaffordable row must visibly grey")
 
 
@@ -1132,7 +1142,7 @@ func test_failed_ability_cost_cannot_let_the_basic_attack_expand_to_all() -> voi
 	var caster: Combatant = s.party[0]
 	caster.current_pp = 4             # exactly affordable when the menu opens
 	s._begin_player_turn(caster)
-	s._action_menu._selected_idx = 1  # row 1 = Arc Bolt (switchable, ONE_ENEMY)
+	_pick_ability(s, 0)   # abilities[0] = Arc Bolt (switchable, ONE_ENEMY)
 	s.execute_action("ability")
 	assert_eq(s._state, s.BattleState.SELECTING_ENEMY,
 		"fixture requires the switchable ability's target cursor")
@@ -1140,6 +1150,8 @@ func test_failed_ability_cost_cannot_let_the_basic_attack_expand_to_all() -> voi
 	s.confirm_enemy_target()
 	assert_eq(s._state, s.BattleState.AWAITING_INPUT,
 		"a failed cost check must return to the menu, not end the turn")
+	assert_eq(s._action_menu._level, ActionMenu.Level.LIST,
+		"back in the list on the failed ability")
 
 	var hp_before: Array[int] = []
 	for e: Combatant in s.enemies:
@@ -1163,9 +1175,9 @@ func test_self_ability_cost_failure_keeps_the_turn() -> void:
 	caster.current_hp = 30
 	caster.atb = Combatant.ATB_MAX
 	s._begin_player_turn(caster)
-	assert_true(s._action_menu._row_affordable[1],
+	assert_true(s._action_menu._affordable[0],
 		"fixture requires the SELF ability to render affordable when the menu opens")
-	s._action_menu._selected_idx = 1
+	_pick_ability(s, 0)
 
 	# Enemies keep ticking during AWAITING_INPUT, so HP can fall before confirm.
 	caster.current_hp = 10
@@ -1179,9 +1191,11 @@ func test_self_ability_cost_failure_keeps_the_turn() -> void:
 	assert_eq(caster.current_hp, 10,
 		"a failed cost check must not deduct HP")
 	assert_true(s._action_menu.visible, "the action menu must come back")
-	assert_false(s._action_menu._row_affordable[1],
+	assert_eq(s._action_menu._level, ActionMenu.Level.LIST,
+		"back in the list on the failed ability")
+	assert_false(s._action_menu._affordable[0],
 		"the SELF ability's row must be re-evaluated against current HP")
-	assert_almost_eq(s._action_menu._rows[1].modulate.a, ActionMenu.GREY_ALPHA, 0.001,
+	assert_almost_eq(s._action_menu._list_rows[0].modulate.a, ActionMenu.GREY_ALPHA, 0.001,
 		"the unaffordable row must visibly grey")
 
 
@@ -1300,3 +1314,133 @@ func test_battle_start_full_reset_heals_party() -> void:
 	var reid := _start_battle_with_worn_reid(BattleContext.StartReset.FULL)
 	assert_eq(reid.current_hp, reid.max_hp, "FULL starts the battle at full HP")
 	assert_eq(reid.atb, 0.0)
+
+
+# --- Q backs out of targeting (R11) ---
+
+func _press_scene(action: String, scene: BattleScene = null) -> void:
+	var target: BattleScene = scene if scene != null else (_scene as BattleScene)
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = true
+	target._unhandled_input(ev)
+
+
+func _make_scene_with_ally_buffer() -> BattleScene:
+	PartyManager._permanent_members.clear()
+	PartyManager._temporary_members.clear()
+	BattleContext.configure()
+	var ab := Ability.new()
+	ab.ability_name = "Mend"
+	ab.pp_cost = 3
+	ab.target_mode = Ability.TargetMode.ONE_ALLY
+	var d := CharacterDefinition.new()
+	d.id = "ally_buffer"
+	d.character_name = "Ally Buffer"
+	d.max_hp = 100
+	d.max_pp = 30
+	d.spd_stat = 35
+	d.sprite_path = "res://assets/sprites/characters/reid.png"
+	d.sprite_vframes = 8
+	d.abilities = [ab] as Array[Ability]
+	PartyManager._permanent_members.append(Combatant.from_definition(d))
+	var s: BattleScene = load("res://scenes/battle/BattleScene.tscn").instantiate()
+	add_child_autofree(s)
+	return s
+
+
+func test_cancel_attack_targeting_returns_to_attack() -> void:
+	var reid: Combatant = _scene.party[0]
+	reid.atb = Combatant.ATB_MAX
+	_scene._begin_player_turn(reid)
+	_scene._action_menu.confirm()              # Attack
+	assert_eq(_scene._state, _scene.BattleState.SELECTING_ENEMY)
+	_press_scene("cancel")
+	assert_eq(_scene._state, _scene.BattleState.AWAITING_INPUT)
+	assert_eq(_scene._active, reid)
+	assert_eq(reid.atb, Combatant.ATB_MAX, "the turn is not used")
+	assert_true(_scene._action_menu.visible)
+	assert_eq(_scene._action_menu._level, ActionMenu.Level.TOP)
+	assert_eq(_scene._action_menu._top_idx, ActionMenu.TOP_ATTACK)
+	assert_true(_scene._target_cursors.is_empty(), "the target cursor is cleared")
+
+
+func test_cancel_ability_targeting_returns_to_same_ability_without_paying() -> void:
+	var reid: Combatant = _scene.party[0]
+	reid.current_hp = 50
+	_scene._begin_player_turn(reid)
+	_pick_ability(_scene, 2)                     # Heavy Blow (HP cost)
+	_scene._action_menu.confirm()
+	assert_eq(_scene._state, _scene.BattleState.SELECTING_ENEMY)
+	var hp: int = reid.current_hp
+	var pp: int = reid.current_pp
+	_press_scene("cancel")
+	assert_eq(_scene._state, _scene.BattleState.AWAITING_INPUT)
+	assert_eq(_scene._action_menu._level, ActionMenu.Level.LIST)
+	assert_eq(_scene._action_menu.selected_ability_index, 2)
+	assert_eq(reid.current_hp, hp)
+	assert_eq(reid.current_pp, pp)
+	assert_null(_scene._selected_ability)
+
+
+func test_cancel_ally_targeting_returns_to_the_list() -> void:
+	var s := _make_scene_with_ally_buffer()
+	var caster: Combatant = s.party[0]
+	s._begin_player_turn(caster)
+	_pick_ability(s, 0)
+	s._action_menu.confirm()
+	assert_eq(s._state, s.BattleState.SELECTING_ALLY)
+	assert_false(s._target_cursors.is_empty(), "fixture requires a live ally cursor")
+	_press_scene("cancel", s)
+	assert_eq(s._state, s.BattleState.AWAITING_INPUT)
+	assert_eq(s._action_menu._level, ActionMenu.Level.LIST)
+	assert_eq(s._action_menu.selected_ability_index, 0)
+	assert_true(s._action_menu.visible)
+	assert_null(s._selected_ability)
+	assert_true(s._target_cursors.is_empty(), "the ally cursor is cleared")
+
+
+func test_cancel_ignored_while_paused_in_targeting() -> void:
+	var reid: Combatant = _scene.party[0]
+	_scene._begin_player_turn(reid)
+	_scene._action_menu.confirm()
+	_scene._toggle_pause()
+	_press_scene("cancel")
+	assert_eq(_scene._state, _scene.BattleState.PAUSED)
+	_scene._toggle_pause()
+	assert_eq(_scene._state, _scene.BattleState.SELECTING_ENEMY, "still targeting after unpause")
+
+
+# --- The acting character dies mid-input (AC13) ---
+
+func _kill_active_by_enemy(scene: BattleScene) -> void:
+	var shade: Combatant = scene.enemies[0]
+	assert_not_null(scene._active, "fixture requires an acting character")
+	scene._active.current_hp = 0
+	shade.atb = Combatant.ATB_MAX
+	scene._process(0.0)
+
+
+func test_death_with_list_open_closes_menu_and_ends_turn() -> void:
+	var s := _three_member_scene()
+	var reid: Combatant = s.party[0]
+	s._begin_player_turn(reid)
+	_pick_ability(s, 0)
+	assert_true(s._action_menu.visible, "fixture requires the list open")
+	_kill_active_by_enemy(s)
+	assert_false(s._action_menu.visible)
+	assert_null(s._active)
+	assert_ne(s._state, s.BattleState.AWAITING_INPUT)
+
+
+func test_death_while_targeting_clears_the_cursor() -> void:
+	var s := _three_member_scene()
+	var reid: Combatant = s.party[0]
+	s._begin_player_turn(reid)
+	s._action_menu.confirm()              # Attack → SELECTING_ENEMY
+	assert_eq(s._state, s.BattleState.SELECTING_ENEMY)
+	assert_false(s._target_cursors.is_empty(), "fixture requires a live cursor")
+	_kill_active_by_enemy(s)
+	assert_true(s._target_cursors.is_empty())
+	assert_null(s._active)
+	assert_ne(s._state, s.BattleState.SELECTING_ENEMY)

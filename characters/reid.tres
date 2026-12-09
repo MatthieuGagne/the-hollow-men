@@ -81,6 +81,7 @@ sprite_path = "res://assets/sprites/characters/reid.png"
 sprite_vframes = 8
 atb_desperation = 1.0
 abilities = Array[Ability]([SubResource("ability_piercing_strike"), SubResource("ability_work_the_body"), SubResource("ability_heavy_blow"), SubResource("ability_close_the_case")])
+verb_name = "Pressure"
 hp_growth = 35
 pp_growth = 0
 str_growth = 5
