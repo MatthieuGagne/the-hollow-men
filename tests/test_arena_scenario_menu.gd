@@ -82,3 +82,35 @@ func test_input_arms_after_one_process_frame() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_true(m.is_input_armed())
+
+
+func _press(m: ArenaScenarioMenu, action: String) -> void:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = true
+	m._unhandled_input(ev)
+
+
+func test_q_cancels_once_armed() -> void:
+	var m := _menu(["Alpha"])
+	m._input_armed = true
+	watch_signals(m)
+	_press(m, "cancel")
+	assert_signal_emitted(m, "cancelled")
+	assert_false(m.visible)
+
+
+func test_w_no_longer_cancels() -> void:
+	var m := _menu(["Alpha"])
+	m._input_armed = true
+	watch_signals(m)
+	_press(m, "skip_turn")
+	assert_signal_not_emitted(m, "cancelled")
+	assert_true(m.visible)
+
+
+func test_cancel_before_arming_is_ignored() -> void:
+	var m := _menu(["Alpha"])
+	watch_signals(m)
+	_press(m, "cancel")
+	assert_signal_not_emitted(m, "cancelled", "the opening frame must not cancel")

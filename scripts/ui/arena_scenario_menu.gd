@@ -114,6 +114,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("interact"):
 		confirm()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("skip_turn"):
+	elif event.is_action_pressed("cancel"):
 		cancel()
 		get_viewport().set_input_as_handled()
