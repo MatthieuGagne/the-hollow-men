@@ -319,6 +319,8 @@ func _process(delta: float) -> void:
 				if _state == BattleState.ENDED:
 					return
 				if _active != null and _active.is_dead():
+					_action_menu.hide()
+					_close_target_selection()
 					_end_turn()
 				return
 
@@ -860,6 +862,7 @@ func _restart_scenario(scenario: ArenaScenario) -> void:
 
 func _on_battle_ended(victory: bool) -> void:
 	_action_menu.hide()
+	_close_target_selection()
 	if victory:
 		# Every enemy is dead on victory; sum their bounties.
 		var total_xp: int = 0

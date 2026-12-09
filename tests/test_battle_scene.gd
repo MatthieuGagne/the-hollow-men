@@ -1409,3 +1409,38 @@ func test_cancel_ignored_while_paused_in_targeting() -> void:
 	assert_eq(_scene._state, _scene.BattleState.PAUSED)
 	_scene._toggle_pause()
 	assert_eq(_scene._state, _scene.BattleState.SELECTING_ENEMY, "still targeting after unpause")
+
+
+# --- The acting character dies mid-input (AC13) ---
+
+func _kill_active_by_enemy(scene: BattleScene) -> void:
+	var shade: Combatant = scene.enemies[0]
+	assert_not_null(scene._active, "fixture requires an acting character")
+	scene._active.current_hp = 0
+	shade.atb = Combatant.ATB_MAX
+	scene._process(0.0)
+
+
+func test_death_with_list_open_closes_menu_and_ends_turn() -> void:
+	var s := _three_member_scene()
+	var reid: Combatant = s.party[0]
+	s._begin_player_turn(reid)
+	_pick_ability(s, 0)
+	assert_true(s._action_menu.visible, "fixture requires the list open")
+	_kill_active_by_enemy(s)
+	assert_false(s._action_menu.visible)
+	assert_null(s._active)
+	assert_ne(s._state, s.BattleState.AWAITING_INPUT)
+
+
+func test_death_while_targeting_clears_the_cursor() -> void:
+	var s := _three_member_scene()
+	var reid: Combatant = s.party[0]
+	s._begin_player_turn(reid)
+	s._action_menu.confirm()              # Attack → SELECTING_ENEMY
+	assert_eq(s._state, s.BattleState.SELECTING_ENEMY)
+	assert_false(s._target_cursors.is_empty(), "fixture requires a live cursor")
+	_kill_active_by_enemy(s)
+	assert_true(s._target_cursors.is_empty())
+	assert_null(s._active)
+	assert_ne(s._state, s.BattleState.SELECTING_ENEMY)
