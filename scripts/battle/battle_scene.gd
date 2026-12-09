@@ -510,14 +510,14 @@ func execute_action(action_name: String) -> void:
 
 # The menu caches affordability at setup(), but enemies keep attacking while the
 # menu or the target cursor is open, so HP/PP can fall before confirmation. A
-# failed cost check is not a spent turn: restore the picker with affordability
-# recomputed against current HP/PP instead of consuming the combatant's ATB.
+# failed cost check is not a spent turn: the picker resumes in place (same level
+# and cursor) with affordability recomputed, instead of consuming the ATB.
 func _return_to_action_menu() -> void:
 	_target_all = false
 	_selected_ability = null
 	_clear_target_cursors()
 	_state = BattleState.AWAITING_INPUT
-	_action_menu.setup(_active)
+	_action_menu.resume()
 	_action_menu.show()
 
 

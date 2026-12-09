@@ -16,6 +16,14 @@ func before_each() -> void:
 	add_child_autofree(_scene)
 
 
+## Put the action menu's cursor on abilities[index] in the open list.
+func _pick_ability(scene: BattleScene, index: int) -> void:
+	var m: ActionMenu = scene._action_menu
+	m.navigate(1)
+	m.confirm()
+	m.navigate(index)
+
+
 func test_battle_context_return_scene_defaults_to_empty() -> void:
 	assert_eq(BattleContext.return_scene, "", "return_scene should default to empty string")
 
@@ -1027,7 +1035,7 @@ func test_execute_action_ability_uses_the_menu_selected_row() -> void:
 	d.abilities = [a1, a2] as Array[Ability]
 	var c := Combatant.from_definition(d)
 	_scene._begin_player_turn(c)
-	_scene._action_menu._selected_idx = 2  # row 2 = abilities[1]
+	_pick_ability(_scene, 1)
 
 	_scene.execute_action("ability")
 	assert_not_null(_scene._selected_ability,
@@ -1090,9 +1098,9 @@ func test_ability_cost_failure_at_confirmation_keeps_the_turn() -> void:
 	reid.current_hp = 20          # Heavy Blow (12 HP) is affordable at setup
 	reid.atb = Combatant.ATB_MAX
 	_scene._begin_player_turn(reid)
-	assert_true(_scene._action_menu._row_affordable[3],
+	assert_true(_scene._action_menu._affordable[2],
 		"fixture requires Heavy Blow to render affordable when the menu opens")
-	_scene._action_menu._selected_idx = 3   # row 3 = abilities[2] = Heavy Blow
+	_pick_ability(_scene, 2)   # abilities[2] = Heavy Blow
 
 	# An enemy attack lands while the menu is up: HP falls below the cost AFTER
 	# setup() cached affordability but BEFORE confirmation.
@@ -1110,9 +1118,11 @@ func test_ability_cost_failure_at_confirmation_keeps_the_turn() -> void:
 	assert_eq(shade.current_hp, shade_hp_before,
 		"nothing may resolve when the cost cannot be paid")
 	assert_true(_scene._action_menu.visible, "the action menu must come back")
-	assert_false(_scene._action_menu._row_affordable[3],
+	assert_eq(_scene._action_menu._level, ActionMenu.Level.LIST,
+		"back in the list on the failed ability")
+	assert_false(_scene._action_menu._affordable[2],
 		"Heavy Blow's row must be re-evaluated against current HP")
-	assert_almost_eq(_scene._action_menu._rows[3].modulate.a, ActionMenu.GREY_ALPHA, 0.001,
+	assert_almost_eq(_scene._action_menu._list_rows[2].modulate.a, ActionMenu.GREY_ALPHA, 0.001,
 		"the unaffordable row must visibly grey")
 
 
@@ -1132,7 +1142,7 @@ func test_failed_ability_cost_cannot_let_the_basic_attack_expand_to_all() -> voi
 	var caster: Combatant = s.party[0]
 	caster.current_pp = 4             # exactly affordable when the menu opens
 	s._begin_player_turn(caster)
-	s._action_menu._selected_idx = 1  # row 1 = Arc Bolt (switchable, ONE_ENEMY)
+	_pick_ability(s, 0)   # abilities[0] = Arc Bolt (switchable, ONE_ENEMY)
 	s.execute_action("ability")
 	assert_eq(s._state, s.BattleState.SELECTING_ENEMY,
 		"fixture requires the switchable ability's target cursor")
@@ -1140,6 +1150,8 @@ func test_failed_ability_cost_cannot_let_the_basic_attack_expand_to_all() -> voi
 	s.confirm_enemy_target()
 	assert_eq(s._state, s.BattleState.AWAITING_INPUT,
 		"a failed cost check must return to the menu, not end the turn")
+	assert_eq(s._action_menu._level, ActionMenu.Level.LIST,
+		"back in the list on the failed ability")
 
 	var hp_before: Array[int] = []
 	for e: Combatant in s.enemies:
@@ -1163,9 +1175,9 @@ func test_self_ability_cost_failure_keeps_the_turn() -> void:
 	caster.current_hp = 30
 	caster.atb = Combatant.ATB_MAX
 	s._begin_player_turn(caster)
-	assert_true(s._action_menu._row_affordable[1],
+	assert_true(s._action_menu._affordable[0],
 		"fixture requires the SELF ability to render affordable when the menu opens")
-	s._action_menu._selected_idx = 1
+	_pick_ability(s, 0)
 
 	# Enemies keep ticking during AWAITING_INPUT, so HP can fall before confirm.
 	caster.current_hp = 10
@@ -1179,9 +1191,11 @@ func test_self_ability_cost_failure_keeps_the_turn() -> void:
 	assert_eq(caster.current_hp, 10,
 		"a failed cost check must not deduct HP")
 	assert_true(s._action_menu.visible, "the action menu must come back")
-	assert_false(s._action_menu._row_affordable[1],
+	assert_eq(s._action_menu._level, ActionMenu.Level.LIST,
+		"back in the list on the failed ability")
+	assert_false(s._action_menu._affordable[0],
 		"the SELF ability's row must be re-evaluated against current HP")
-	assert_almost_eq(s._action_menu._rows[1].modulate.a, ActionMenu.GREY_ALPHA, 0.001,
+	assert_almost_eq(s._action_menu._list_rows[0].modulate.a, ActionMenu.GREY_ALPHA, 0.001,
 		"the unaffordable row must visibly grey")
 
 
