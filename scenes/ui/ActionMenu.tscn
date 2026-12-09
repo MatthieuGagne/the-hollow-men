@@ -36,17 +36,33 @@ layout_mode = 2
 size_flags_vertical = 0
 custom_minimum_size = Vector2(0, 6)
 
-[node name="Row2" type="Label" parent="VBoxContainer"]
-layout_mode = 2
-size_flags_vertical = 0
-custom_minimum_size = Vector2(0, 6)
+[node name="AbilityPanel" type="Panel" parent="."]
+visible = false
+layout_mode = 0
+offset_right = 200.0
+offset_bottom = 40.0
 
-[node name="Row3" type="Label" parent="VBoxContainer"]
-layout_mode = 2
-size_flags_vertical = 0
-custom_minimum_size = Vector2(0, 6)
+[node name="List" type="VBoxContainer" parent="AbilityPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = 6.0
+offset_right = -14.0
+offset_bottom = -6.0
+theme_override_constants/separation = 0
 
-[node name="Row4" type="Label" parent="VBoxContainer"]
-layout_mode = 2
-size_flags_vertical = 0
-custom_minimum_size = Vector2(0, 6)
+[node name="MoreUp" type="Label" parent="AbilityPanel"]
+visible = false
+layout_mode = 0
+offset_left = 190.0
+offset_top = 2.0
+text = "▲"
+
+[node name="MoreDown" type="Label" parent="AbilityPanel"]
+visible = false
+layout_mode = 0
+offset_left = 190.0
+offset_top = 30.0
+text = "▼"
