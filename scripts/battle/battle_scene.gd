@@ -343,6 +343,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("move_left"):
 			collapse_target_to_single()
 			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("cancel"):
+			cancel_targeting()
+			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("interact"):
 			confirm_party_target(party[_party_target_idx])
 			get_viewport().set_input_as_handled()
@@ -359,6 +362,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("move_right"):
 			collapse_target_to_single()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("cancel"):
+			cancel_targeting()
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("interact"):
 			confirm_enemy_target()
@@ -513,12 +519,32 @@ func execute_action(action_name: String) -> void:
 # failed cost check is not a spent turn: the picker resumes in place (same level
 # and cursor) with affordability recomputed, instead of consuming the ATB.
 func _return_to_action_menu() -> void:
-	_target_all = false
-	_selected_ability = null
-	_clear_target_cursors()
+	_close_target_selection()
 	_state = BattleState.AWAITING_INPUT
 	_action_menu.resume()
 	_action_menu.show()
+
+
+## Q while choosing a target: drop the pending action and reopen the menu where
+## it came from. No cost is paid and the turn stays with the player.
+func cancel_targeting() -> void:
+	if _state != BattleState.SELECTING_ENEMY and _state != BattleState.SELECTING_ALLY:
+		return
+	_close_target_selection()
+	_pending_action = ""
+	_state = BattleState.AWAITING_INPUT
+	_action_menu.resume()
+	_action_menu.show()
+
+
+## Clears every target highlight, single or group, on both sides.
+func _close_target_selection() -> void:
+	if _target_all:
+		enemy_group_target_changed.emit(false)
+		party_group_target_changed.emit(false)
+	_target_all = false
+	_selected_ability = null
+	_clear_target_cursors()
 
 
 ## A party member's chosen action. A failed cost check is not a spent turn:
