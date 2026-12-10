@@ -1444,3 +1444,59 @@ func test_death_while_targeting_clears_the_cursor() -> void:
 	assert_true(s._target_cursors.is_empty())
 	assert_null(s._active)
 	assert_ne(s._state, s.BattleState.SELECTING_ENEMY)
+
+
+func _make_scene_with_fast_caster(atb_after: float) -> BattleScene:
+	PartyManager._permanent_members.clear()
+	PartyManager._temporary_members.clear()
+	BattleContext.configure()
+	var ab := Ability.new()
+	ab.ability_name = "Fast"
+	ab.atb_after = atb_after
+	ab.effects = [DamageEffect.new()] as Array[AbilityEffect]
+	var d := CharacterDefinition.new()
+	d.id = "fast_caster"
+	d.character_name = "Fast Caster"
+	d.max_hp = 100
+	d.spd_stat = 30
+	d.sprite_path = "res://assets/sprites/characters/reid.png"
+	d.sprite_vframes = 8
+	d.abilities = [ab] as Array[Ability]
+	PartyManager._permanent_members.append(Combatant.from_definition(d))
+	var s: BattleScene = load("res://scenes/battle/BattleScene.tscn").instantiate()
+	add_child_autofree(s)
+	return s
+
+
+func test_player_ability_leaves_its_atb_after() -> void:
+	var s := _make_scene_with_fast_caster(0.3)
+	var c: Combatant = s.party[0]
+	c.atb = Combatant.ATB_MAX
+	s._begin_player_turn(c)
+	_pick_ability(s, 0)
+	s.execute_action("ability")
+	s.confirm_enemy_target()
+	await wait_for_signal(s.player_turn_ended, 2.0)
+	assert_almost_eq(c.atb, Combatant.ATB_MAX * 0.3, 1.0, "gauge restarts at ~30%")
+
+
+func test_attack_still_empties_the_gauge() -> void:
+	var s := _make_scene_with_fast_caster(0.3)
+	var c: Combatant = s.party[0]
+	c.atb = Combatant.ATB_MAX
+	s._begin_player_turn(c)
+	s.execute_action("attack")
+	s.confirm_enemy_target()
+	await wait_for_signal(s.player_turn_ended, 2.0)
+	assert_almost_eq(c.atb, 0.0, 1.0)
+
+
+func test_enemy_free_action_honours_atb_after() -> void:
+	var shade: Combatant = _scene.enemies[0]
+	var ab := Ability.new()
+	ab.atb_after = 0.5
+	var target: Array[Combatant] = [_scene.party[0]]
+	# Stub the AI choice: drive the end-of-action path directly.
+	shade.atb = Combatant.ATB_MAX
+	_scene._finish_enemy_action(shade, BattleAction.new(shade, ab, target))
+	assert_almost_eq(shade.atb, Combatant.ATB_MAX * 0.5, 0.001)
