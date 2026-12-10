@@ -1,16 +1,13 @@
-[gd_resource type="Resource" script_class="CharacterDefinition" load_steps=17 format=3]
+[gd_resource type="Resource" script_class="CharacterDefinition" load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/battle/character_definition.gd" id="1_chardef"]
 [ext_resource type="Script" path="res://scripts/battle/ability.gd" id="2_ability"]
 [ext_resource type="Script" path="res://scripts/battle/damage_effect.gd" id="3_dmg"]
 [ext_resource type="Script" path="res://scripts/battle/pressure_effect.gd" id="4_pressure"]
 
-[sub_resource type="Resource" id="dmg_piercing_strike"]
-script = ExtResource("3_dmg")
-kind = 1
-
 [sub_resource type="Resource" id="dmg_work_the_body"]
 script = ExtResource("3_dmg")
+power = 0.6
 
 [sub_resource type="Resource" id="dmg_heavy_blow"]
 script = ExtResource("3_dmg")
@@ -20,10 +17,6 @@ power = 1.5
 script = ExtResource("3_dmg")
 kind = 1
 pressure_scaling = 0.2
-
-[sub_resource type="Resource" id="pressure_piercing_strike"]
-script = ExtResource("4_pressure")
-stacks = 1
 
 [sub_resource type="Resource" id="pressure_work_the_body"]
 script = ExtResource("4_pressure")
@@ -37,16 +30,10 @@ stacks = 2
 script = ExtResource("4_pressure")
 consumes = true
 
-[sub_resource type="Resource" id="ability_piercing_strike"]
-script = ExtResource("2_ability")
-ability_name = "Piercing Strike"
-hp_cost = 6
-target_mode = 3
-effects = Array[AbilityEffect]([SubResource("dmg_piercing_strike"), SubResource("pressure_piercing_strike")])
-
 [sub_resource type="Resource" id="ability_work_the_body"]
 script = ExtResource("2_ability")
 ability_name = "Work the Body"
+atb_after = 0.3
 target_mode = 3
 effects = Array[AbilityEffect]([SubResource("dmg_work_the_body"), SubResource("pressure_work_the_body")])
 
@@ -80,7 +67,7 @@ sigil_type = 0
 sprite_path = "res://assets/sprites/characters/reid.png"
 sprite_vframes = 8
 atb_desperation = 1.0
-abilities = Array[Ability]([SubResource("ability_piercing_strike"), SubResource("ability_work_the_body"), SubResource("ability_heavy_blow"), SubResource("ability_close_the_case")])
+abilities = Array[Ability]([SubResource("ability_work_the_body"), SubResource("ability_heavy_blow"), SubResource("ability_close_the_case")])
 verb_name = "Pressure"
 hp_growth = 35
 pp_growth = 0

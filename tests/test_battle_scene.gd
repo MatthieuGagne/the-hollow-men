@@ -273,7 +273,7 @@ func test_ability_damages_enemy_as_reid() -> void:
 	_scene.execute_action("ability")
 	_scene.confirm_enemy_target()
 	await wait_for_signal(_scene.player_turn_ended, 2.0)
-	assert_lt(shade.current_hp, hp_before, "Piercing Strike must deal damage to Shade")
+	assert_lt(shade.current_hp, hp_before, "Reid's first ability must deal damage to Shade")
 
 
 func test_ability_damages_enemy_as_iris() -> void:
@@ -295,9 +295,10 @@ func test_ability_costs_hp_not_pp() -> void:
 	var hp_before: int = reid.current_hp
 	var pp_before: int = reid.current_pp
 	_scene._begin_player_turn(reid)
+	_pick_ability(_scene, 1)  # Heavy Blow (12 HP)
 	_scene.execute_action("ability")
 	_scene.confirm_enemy_target()
-	assert_lt(reid.current_hp, hp_before, "Piercing Strike must cost HP")
+	assert_lt(reid.current_hp, hp_before, "Heavy Blow must cost HP")
 	assert_eq(reid.current_pp, pp_before, "Reid has no PP to spend")
 	assert_eq(reid.current_pp, 0, "Reid is the zero-PP character")
 
@@ -313,15 +314,16 @@ func test_ability_returns_to_ticking() -> void:
 
 func test_ability_does_not_damage_when_hp_cost_unaffordable() -> void:
 	var reid: Combatant = _scene.party[0]
-	# Piercing Strike costs 6 HP and may never leave the caster below 1 HP.
-	reid.current_hp = 5
+	# Heavy Blow costs 12 HP and may never leave the caster below 1 HP.
+	reid.current_hp = 10
 	var shade: Combatant = _scene.enemies[0]
 	var hp_before: int = shade.current_hp
 	_scene._begin_player_turn(reid)
+	_pick_ability(_scene, 1)
 	_scene.execute_action("ability")
 	_scene.confirm_enemy_target()
 	assert_eq(shade.current_hp, hp_before, "ability must not deal damage when the HP cost is unaffordable")
-	assert_eq(reid.current_hp, 5, "a rejected cost takes nothing")
+	assert_eq(reid.current_hp, 10, "a rejected cost takes nothing")
 
 
 func _add_karim_to_party() -> Combatant:
@@ -610,6 +612,7 @@ func test_ability_spawns_cost_label_over_attacker() -> void:
 	var reid_sprite: Node2D = _scene.get_node("PartyContainer").get_child(0)
 	var child_count_before: int = reid_sprite.get_child_count()
 	_scene._begin_player_turn(reid)
+	_pick_ability(_scene, 1)  # Heavy Blow (12 HP)
 	_scene.execute_action("ability")
 	_scene.confirm_enemy_target()
 	await wait_for_signal(_scene.player_turn_ended, 2.0)
@@ -1098,9 +1101,9 @@ func test_ability_cost_failure_at_confirmation_keeps_the_turn() -> void:
 	reid.current_hp = 20          # Heavy Blow (12 HP) is affordable at setup
 	reid.atb = Combatant.ATB_MAX
 	_scene._begin_player_turn(reid)
-	assert_true(_scene._action_menu._affordable[2],
+	assert_true(_scene._action_menu._affordable[1],
 		"fixture requires Heavy Blow to render affordable when the menu opens")
-	_pick_ability(_scene, 2)   # abilities[2] = Heavy Blow
+	_pick_ability(_scene, 1)   # abilities[1] = Heavy Blow
 
 	# An enemy attack lands while the menu is up: HP falls below the cost AFTER
 	# setup() cached affordability but BEFORE confirmation.
@@ -1120,9 +1123,9 @@ func test_ability_cost_failure_at_confirmation_keeps_the_turn() -> void:
 	assert_true(_scene._action_menu.visible, "the action menu must come back")
 	assert_eq(_scene._action_menu._level, ActionMenu.Level.LIST,
 		"back in the list on the failed ability")
-	assert_false(_scene._action_menu._affordable[2],
+	assert_false(_scene._action_menu._affordable[1],
 		"Heavy Blow's row must be re-evaluated against current HP")
-	assert_almost_eq(_scene._action_menu._list_rows[2].modulate.a, ActionMenu.GREY_ALPHA, 0.001,
+	assert_almost_eq(_scene._action_menu._list_rows[1].modulate.a, ActionMenu.GREY_ALPHA, 0.001,
 		"the unaffordable row must visibly grey")
 
 
@@ -1369,7 +1372,7 @@ func test_cancel_ability_targeting_returns_to_same_ability_without_paying() -> v
 	var reid: Combatant = _scene.party[0]
 	reid.current_hp = 50
 	_scene._begin_player_turn(reid)
-	_pick_ability(_scene, 2)                     # Heavy Blow (HP cost)
+	_pick_ability(_scene, 1)                     # Heavy Blow (HP cost)
 	_scene._action_menu.confirm()
 	assert_eq(_scene._state, _scene.BattleState.SELECTING_ENEMY)
 	var hp: int = reid.current_hp
@@ -1377,7 +1380,7 @@ func test_cancel_ability_targeting_returns_to_same_ability_without_paying() -> v
 	_press_scene("cancel")
 	assert_eq(_scene._state, _scene.BattleState.AWAITING_INPUT)
 	assert_eq(_scene._action_menu._level, ActionMenu.Level.LIST)
-	assert_eq(_scene._action_menu.selected_ability_index, 2)
+	assert_eq(_scene._action_menu.selected_ability_index, 1)
 	assert_eq(reid.current_hp, hp)
 	assert_eq(reid.current_pp, pp)
 	assert_null(_scene._selected_ability)
@@ -1500,3 +1503,17 @@ func test_enemy_free_action_honours_atb_after() -> void:
 	shade.atb = Combatant.ATB_MAX
 	_scene._finish_enemy_action(shade, BattleAction.new(shade, ab, target))
 	assert_almost_eq(shade.atb, Combatant.ATB_MAX * 0.5, 0.001)
+
+
+func test_reid_gauge_after_each_rung() -> void:
+	var reid: Combatant = _scene.party[0]
+	reid.current_hp = reid.max_hp
+	var expected := [0.3, 0.0]   # Work the Body, Heavy Blow
+	for i in expected.size():
+		reid.atb = Combatant.ATB_MAX
+		_scene._begin_player_turn(reid)
+		_pick_ability(_scene, i)
+		_scene.execute_action("ability")
+		_scene.confirm_enemy_target()
+		await wait_for_signal(_scene.player_turn_ended, 2.0)
+		assert_almost_eq(reid.atb, Combatant.ATB_MAX * expected[i], 1.0, "rung %d" % i)
