@@ -155,10 +155,9 @@ Single-target attrition. He builds a case against one enemy and closes it. Crit 
 
 | Ability | Cost | Effect | Unlock |
 |---------|------|--------|--------|
-| **Piercing Strike** | HP | Single target, ignores enemy DEF, +1 Pressure | Level 1 |
-| **Work the Body** | free | Low damage, fast, +2 Pressure | TBD |
+| **Work the Body** | free | **×0.6 damage**, +2 Pressure; gauge restarts at **30%** | Level 1 |
 | **Heavy Blow** | HP | **×1.5 damage**, +2 Pressure | TBD |
-| **Close the Case** | HP | Consumes all Pressure; **+20% damage per stack** (capped at +100%) | TBD |
+| **Close the Case** | HP | Consumes all Pressure; **+20% damage per stack** (capped at +100%); ignores DEF | TBD |
 
 **Late-game:** when Reid finally takes a sigil, he gains a PP bar. After thirty hours of knowing what that bar means in this world, it reads as a loss, not an upgrade.
 
