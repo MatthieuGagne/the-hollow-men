@@ -64,3 +64,50 @@ func test_territory_enforcer_attack_is_one_and_a_half_power() -> void:
 	d.def_stat = 40
 	# round(35*40/80)=18 -> x1.5 = 27
 	assert_eq(enforcer.attack.expected_damage(enforcer, Combatant.from_definition(d)), 27)
+
+
+const ATB_AFTER_MIN: float = -1.0
+const ATB_AFTER_MAX: float = 0.9
+const CHARACTER_DIR: String = "res://characters/"
+
+
+## "<file>: <ability> = <value>" for every ability whose atb_after is out of range.
+func _out_of_range(defs: Dictionary) -> Array[String]:
+	var bad: Array[String] = []
+	for file: String in defs:
+		var d: CharacterDefinition = defs[file]
+		for ab: Ability in d.abilities:
+			if ab.atb_after < ATB_AFTER_MIN or ab.atb_after > ATB_AFTER_MAX:
+				bad.append("%s: %s = %s" % [file, ab.ability_name, ab.atb_after])
+	return bad
+
+
+func _character_defs() -> Dictionary:
+	var defs := {}
+	for file in DirAccess.get_files_at(CHARACTER_DIR):
+		if not file.ends_with(".tres"):
+			continue
+		var res := load(CHARACTER_DIR + file)
+		if res is CharacterDefinition:
+			defs[file] = res
+	return defs
+
+
+func test_atb_after_defaults_to_empty() -> void:
+	assert_almost_eq(Ability.new().atb_after, 0.0, 0.0001)
+
+
+func test_every_character_ability_atb_after_is_in_range() -> void:
+	var defs := _character_defs()
+	assert_gt(defs.size(), 0, "must find character data")
+	assert_eq(_out_of_range(defs), [] as Array[String])
+
+
+func test_range_check_catches_a_full_gauge() -> void:
+	var ab := Ability.new()
+	ab.ability_name = "Loop"
+	ab.atb_after = 1.0
+	var d := CharacterDefinition.new()
+	d.abilities = [ab] as Array[Ability]
+	assert_eq(_out_of_range({"fake.tres": d}).size(), 1,
+		"atb_after >= 1.0 would let a party member act forever")

@@ -10,6 +10,11 @@ enum TargetMode { SELF, ONE_ALLY, ALL_ALLIES, ONE_ENEMY, ALL_ENEMIES }
 @export var switchable: bool = false
 @export var effects: Array[AbilityEffect] = []
 
+## How full the gauge is right after this ability resolves, as a fraction of
+## ATB_MAX. 0 = empty (default). Negative = starts below empty (Overdraw, #169).
+## Must stay < 1.0: party turns are checked first, so a full gauge acts forever.
+@export_range(-1.0, 0.9) var atb_after: float = 0.0
+
 
 func targets_party_side() -> bool:
 	return target_mode in [TargetMode.SELF, TargetMode.ONE_ALLY, TargetMode.ALL_ALLIES]

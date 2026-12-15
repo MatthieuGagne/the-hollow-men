@@ -15,6 +15,7 @@ the battle scene type-dispatches on each. "Data-driven, not name-driven" is the 
 - `compute()` returns the raw **un-clamped** base (can be negative); variance/clamping happens at resolution time in the caller — intentional
 - `static Combatant.apply_damage_variance(base: int) -> int` is the single source of truth for the ±10% roll: `maxi(1, floori(base * randf_range(0.9, 1.1)))` — floors any base ≤ 0 to 1. `calculate_damage` delegates to it
 - `Ability.effects: Array[AbilityEffect]` — typed to the base class so DamageEffect/HealEffect/etc. coexist; effects applied in order; PP spent once at ability level before the loop
+- `Ability.atb_after: float` (#192) — gauge fraction left after the ability resolves (`ATB_MAX * atb_after`), range `[-1.0, 0.9]`; default 0 empties it. Negative starts below empty (Overdraw #169). Must stay < 1.0 or a party member acts forever (party turns are checked first); a data test over `characters/*.tres` enforces the range, no runtime clamp. Applies to enemy abilities too
 - `_resolve_ability` type-dispatches with `if effect is DamageEffect`, computes + applies variance per effect, sums total. Empty `effects` array → total 0, no damage — the "data-driven not name-driven" regression test pattern. The 0-damage path skips the animation block: `_end_turn()` runs synchronously and `player_turn_ended` emits before `execute_action` returns. (Note: `_resolve_ability` was later deleted in #128, replaced by `resolve_recipients` + `_perform_ability_on` — see [[battle-scene-state-machine]])
 - **Test isolation gotcha:** `Combatant.ability` has NO setter — `reid.ability = reid.ability.duplicate(true)` silently fails, and mutating `effects` then pollutes the cached CharacterDefinition for all later tests. Correct: `var saved := reid.ability.effects.duplicate(); reid.ability.effects = []; ...; reid.ability.effects = saved`
 
@@ -24,7 +25,7 @@ Non-derivable decisions not recorded elsewhere:
 
 - **No `power` field** on DamageEffect — the PRD never defined it; STR/PSY *is* attack power. Deferred indefinitely.
 - **No `target_mode` in #125** — deferred to #128, which ADDED the field (it did not exist post-#125; #128 has since shipped — see [[battle-scene-state-machine]]).
-- Kind mapping: Reid/Piercing Strike → PIERCING (STR), Iris/Static Touch → PSYCHIC (PSY−RES), Margot/Void Calculus → PSYCHIC.
+- Kind mapping: Reid/Close the Case → PIERCING (STR; Reid's only DEF-ignoring hit since Piercing Strike was cut in #192), Iris/Static Touch → PSYCHIC (PSY−RES), Margot/Void Calculus → PSYCHIC.
 - Epic sequencing after #125: #126 (Heal) → #127 (Status) → #128 (Summon + target_mode); persistence track #122 is independent.
 
 ## HealEffect (issue #126)

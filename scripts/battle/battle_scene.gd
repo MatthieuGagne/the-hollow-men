@@ -455,7 +455,7 @@ func _begin_enemy_turn(combatant: Combatant) -> void:
 	var action := _choose_enemy_action(combatant)
 	if action != null:
 		await _perform(action)
-	_end_turn()
+	_end_turn(action.ability.atb_after if action != null else 0.0)
 	_check_win_loss()
 
 
@@ -465,8 +465,12 @@ func _enemy_free_action(combatant: Combatant) -> void:
 	var action := _choose_enemy_action(combatant)
 	if action != null:
 		_perform(action, false)
+	_finish_enemy_action(combatant, action)
+
+
+func _finish_enemy_action(combatant: Combatant, action: BattleAction) -> void:
 	combatant.tick_effects()
-	combatant.consume_atb()
+	combatant.consume_atb(action.ability.atb_after if action != null else 0.0)
 
 
 func _choose_enemy_action(combatant: Combatant) -> BattleAction:
@@ -559,7 +563,7 @@ func _perform_player_turn(ability: Ability, recipients: Array[Combatant]) -> voi
 	if not await _perform(BattleAction.new(_active, ability, recipients)):
 		_return_to_action_menu()
 		return
-	_end_turn()
+	_end_turn(ability.atb_after)
 	_check_win_loss()
 
 
@@ -709,14 +713,14 @@ func skip_turn() -> void:
 	player_turn_ended.emit()
 
 
-func _end_turn() -> void:
+func _end_turn(atb_after: float = 0.0) -> void:
 	_target_all = false
 	_selected_ability = null
 	if _active and _active.is_player_controlled:
 		player_turn_ended.emit()
 	if _active:
 		_active.tick_effects()
-		_active.consume_atb()
+		_active.consume_atb(atb_after)
 		_active = null
 	_state = BattleState.TICKING
 
