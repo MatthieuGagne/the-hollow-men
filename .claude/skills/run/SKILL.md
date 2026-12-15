@@ -13,7 +13,7 @@ project parameters and the scene-selection rules.
 
 | | |
 |---|---|
-| Resolver | `& ./scripts/godot_path.ps1` |
+| Resolver | `& ./scripts/godot_path.ps1` (bash: `pwsh -NoProfile -File ./scripts/godot_path.ps1 \| tr -d '\r'`) |
 | Project root | `C:\Code\the-hollow-men` |
 | Worktree init | `make worktree-init` from the worktree root |
 | Asset pipeline | `make copy-art sync-tsx` |
@@ -88,8 +88,8 @@ fi
 ## Launch
 
 ```sh
-Start-Process (& ./scripts/godot_path.ps1) -ArgumentList "[--editor] --path <project_or_worktree_path> [scene_path]"
+Start-Process (& ./scripts/godot_path.ps1) -ArgumentList "[--editor] --path <absolute_project_or_worktree_path> [scene_path]"
 ```
 
-Then verify the process exists per `.claude/skills/godot-dev/SKILL.md`, and tell the user whether the editor or
-the game is launching.
+`--path` is always absolute — never `.` (#220). Then verify the process and its `--path` per
+`.claude/skills/godot-dev/SKILL.md`, and tell the user whether the editor or the game is launching.
